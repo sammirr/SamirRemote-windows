@@ -35,7 +35,30 @@ jobs:
                 }
               }
             }
-          if (-not $best) { throw 'SamirRemote.pyw + app\common.py not found — upload the contents of the WIN zip' }
+          if (-not $best) {
+            # The files were uploaded WITHOUT their folders (app\ and installer\ flattened into one folder) —
+            # rebuild the original layout in a temporary folder instead of failing.
+            $cp = Get-ChildItem -Path . -Recurse -Filter common.py -File |
+                  Where-Object { $_.FullName -notmatch '\\\.git\\' -and (Select-String -Path $_.FullName -Pattern 'APP_VERSION\s*=\s*"[0-9.]+"' -Quiet) } |
+                  Select-Object -First 1
+            if (-not $cp) { throw 'SamirRemote.pyw + app\common.py not found — upload the contents of the WIN zip' }
+            $flat = $cp.DirectoryName
+            $installerFiles = @('SamirBeam.iss', 'build_exe.ps1', 'build_setup.ps1', 'qurasdir.ps1', 'sil.ps1')
+            $need = @('SamirRemote.pyw', 'requirements.txt', 'samirbeam.ico', 'OXU.txt') + $installerFiles
+            $miss = $need | Where-Object { -not (Test-Path (Join-Path $flat $_)) }
+            if ($miss) { throw "missing files next to common.py: $($miss -join ', ') — upload the whole WIN zip contents" }
+            $best = Join-Path $env:RUNNER_TEMP 'SamirRemote'
+            New-Item -ItemType Directory -Force -Path "$best\app", "$best\installer" | Out-Null
+            Get-ChildItem -Path $flat -File | ForEach-Object {
+              if ($_.Extension -eq '.py') { Copy-Item $_.FullName "$best\app\" }
+              elseif ($installerFiles -contains $_.Name) { Copy-Item $_.FullName "$best\installer\" }
+              else { Copy-Item $_.FullName "$best\" }
+            }
+            $m = Select-String -Path "$best\app\common.py" -Pattern 'APP_VERSION\s*=\s*"([0-9.]+)"' | Select-Object -First 1
+            $bestVer = [version]$m.Matches[0].Groups[1].Value
+            Write-Host "::warning::Files were uploaded without the app/ and installer/ folders — layout rebuilt automatically in $best"
+            Get-ChildItem -Recurse $best | ForEach-Object { Write-Host "  $($_.FullName.Substring($best.Length))" }
+          }
           "SRC=$best" >> $env:GITHUB_ENV
           "VER=$bestVer" >> $env:GITHUB_ENV
           Write-Host "Program folder: $best  version: $bestVer"
