@@ -1,0 +1,356 @@
+SAMIRBEAM 6.7 — EXE VƏ SETUP GITHUB-DA ÖZÜ YIĞILIR (SamirBeam-windows reposu)
+============================================================================
+  Kompüterdə heç nə yığmaq lazım deyil — GitHub-ın Windows kompüteri hər şeyi edir:
+    1) Bu zip-i çıxart. "SamirRemote" qovluğunun İÇİNDƏKİLƏRİNİ (app, installer, SamirRemote.pyw ...)
+       GitHub-da SamirBeam-windows reposuna yüklə: Add file → Upload files → sürüklə → Commit changes.
+    2) Add file → Create new file → ad yerinə yaz:  .github/workflows/main.yml
+       İçinə WORKFLOW-windows.yml.txt faylının bütün mətnini yapışdır → Commit changes.
+    3) Actions bölməsində "Build SamirBeam for Windows" işləyir (~10-15 dəq). Yaşıl ✔ = hazırdır.
+    4) Repo-nun əsas səhifəsində sağda Releases → "SamirBeam 6.7 (Windows)":
+         SamirBeam-Setup-6.7.exe  — quraşdırıcı (Next → Next → Install)
+         SamirBeam.exe            — tək fayl, quraşdırmadan işləyir
+  GitHub hər yığımda yoxlayır: exe-nin öz testi (kitabxanalar, pəncərə, səs, TLS, H.264 dekoder,
+  host↔viewer sessiyası), Setup-ın səssiz quraşdırılması, Firewall icazəsi, quraşdırılmış proqramın
+  testi və səssiz silinməsi. Biri alınmasa, Release yaranmır (qırmızı ✖) — log-u mənə göndər.
+  Yeni versiyada sadəcə faylları yenidən yüklə — yığım və Release özü yenilənir.
+
+EN: Upload the contents of the SamirRemote folder to the SamirBeam-windows repo, create
+  .github/workflows/main.yml from WORKFLOW-windows.yml.txt; GitHub builds, tests and publishes
+  SamirBeam-Setup-6.7.exe and SamirBeam.exe under Releases.
+
+SAMIRBEAM 6.6 — QURAŞDIRICI: SamirBeam-Setup-6.6.exe (Next → Next → Install)
+==========================================================================
+  Setup faylını necə yaratmaq (bir dəfə, istənilən kompüterdə, internet lazımdır):
+    1) Zip-i çıxart, build_setup.bat-a iki dəfə bas.
+    2) 5-10 dəqiqə gözlə: əvvəl SamirBeam.exe yığılır, sonra pulsuz Inno Setup özü yüklənir
+       və quraşdırıcı yaradılır.
+    3) Qovluqda SamirBeam-Setup-6.6.exe görünəcək.
+  Bu faylı istənilən Windows kompüterə köçür, aç:
+    Dil (Azərbaycanca / English) → Xoş gəlmisən → Quraşdırma yeri → Seçimlər → Quraşdır → Bitir.
+  Seçimlər (hamısı işarəli gəlir, istəmədiyini sil):
+    ☑ Masaüstündə qısayol   ☑ Windows açılanda avtomatik başla
+    ☑ Windows Firewall icazəsi   ☑ Tailscale-i yüklə və qur (yalnız yoxdursa görünür)
+  Silmək: Parametrlər → Proqramlar (Apps) → SamirBeam → Sil. Ayarların və cihaz siyahın qalır.
+  Yeniləmək: yeni versiyanın Setup-ını aç — köhnəni özü bağlayıb yeniləyir.
+  Köhnə (QURASDIR.bat ilə qurulmuş) versiyanın qısayolları və avtomatik başlaması yenisinə keçir.
+
+SAMIRBEAM 6.5 — TƏK SamirBeam.exe + ÇATIŞMAYANLARI ÖZÜ QURUR
+============================================================
+  SamirBeam.exe-ni necə yaratmaq (bir dəfə, istənilən kompüterdə):
+    1) Zip-i çıxart, build_exe.bat-a iki dəfə bas.
+    2) 3-8 dəqiqə gözlə (Python yoxdursa özü yükləyir, bütün kitabxanaları qurur).
+    3) Hazır olanda qovluqda SamirBeam.exe görünəcək (~60-90 MB).
+  Bu exe-ni istənilən Windows kompüterə köçür və aç — Python, kitabxana, ffmpeg lazım deyil,
+  hamısı exe-nin içindədir (sürüklə-burax və telefon videosu da daxil).
+
+  Exe ilk dəfə açılanda Windows-da çatışmayanları özü yoxlayır və soruşur:
+    • Windows Firewall icazəsi (digər cihazlar qoşula bilsin) — bir dəfə "Bəli" soruşulur;
+    • Tailscale (yoxdursa rəsmi quraşdırıcını yükləyib açır);
+    • Masaüstü və Start menyusu qısayolu.
+  "Xeyr" desən bir də soruşmur; sonra ☰ menyu → "Komponentləri yoxla" ilə qura bilərsən.
+
+  Düzəlişlər:
+    • Köhnə build_exe.bat sistemdə "python" axtarırdı — SamirBeam-un öz Python-u PATH-də olmadığı
+      üçün exe ümumiyyətlə yaranmırdı. İndi öz Python-unu tapır, yoxdursa yükləyir.
+    • Köhnə exe-yə ffmpeg və PyAV daxil edilmirdi — telefon videosu (H.264) exe-də işləməzdi. Düzəldi.
+    • Exe-nin adı artıq SamirBeam.exe-dir (əvvəl SamirRemote.exe).
+  Qeyd: Windows Defender / SmartScreen tanımadığı yeni exe-ləri bəzən "naməlum" sayır —
+  "Ətraflı → Yenə də işə sal" (More info → Run anyway) bas. Bu, imzasız proqramlar üçün normaldır.
+
+SAMIRBEAM 6.4 (APK 7.0) — TELEFONDAN TELEFONA QOŞULANDA KOMPÜTER İKONU ÇIXMIR
+==========================================================================
+  • Qarşı telefon oflayn olanda (və ya 6.8-dən əvvəl siyahıya əlavə edilibsə) proqram onun telefon
+    olduğunu bilmirdi və şüada/siyahıda 🖥 kompüter göstərirdi. İndi:
+    – tip bir dəfə öyrənilən kimi yadda qalır (telefon / kompüter);
+    – tip hələ bilinmirsə ada görə təxmin edilir ("S24 Ultra", "Galaxy", "Redmi", "vivo", "SM-…" → 📱);
+    – səhv olsa: karta uzun bas → "📱 Bu telefondur" / "🖥 Bu kompüterdir" (həm telefonda, həm kompüterdə).
+  • Qarşı telefon bağlı olanda "Port bağlıdır" izahı artıq telefona uyğundur: paylaşım dayanıb
+    (telefon kilidlənib), SamirBeam bağlanıb və ya "Uzaqdan girişə icazə ver" söndürülüb.
+  • Kompüterdə "Niyə oflayn?" və "çatmaq olmadı" mesajları da telefon üçün öz səbəblərini deyir.
+  • Bütün yeni yazılar iki dildədir.
+
+SAMIRBEAM 6.3 (APK 6.9) — KODUN İÇİ İNGİLİSCƏ + BÜTÜN YAZILAR İKİ DİLDƏ
+=====================================================================
+  • Proqramın arxa hissəsi (kodun içindəki bütün izahlar, error.log yazıları, daxili xəta mətnləri)
+    ingilis dilinə keçirildi — həm kompüter (Python), həm telefon (Java) tərəfində.
+  • Əvvəl yalnız azərbaycanca olan ekran yazıları da iki dilli oldu: şifrə/ayarlar/telefon pəncərələri,
+    menyular, saatın yanındakı ikon, "Niyə oflayn?" izahları, bildirişlər, telefonda "İcazə ver"
+    pəncərəsi, paylaşım bildirişləri, fayl qovluqlarının adları və s. Dil İngilis seçiləndə hamısı
+    ingiliscə görünür.
+  • Qarşı tərəfin rədd mesajı ("məşğuldur", "şifrə səhvdir"…) artıq BU kompüterin dilində göstərilir.
+  • Proqramın işinə heç nə dəyişməyib; protokol eynidir, köhnə versiyalarla uyğundur.
+
+SAMIRBEAM 6.2 — KOMPÜTERDƏN KOMPÜTERƏ BAĞLANTI ARTIQ TEZ-TEZ QOPMUR
+=================================================================
+  • Kompüterdən kompüterə qoşulanda bağlantı bir neçə saniyədən bir qopub yenidən qoşulurdu. Səbəblər:
+    – "Görüntü ilişib" yoxlaması zəif internetdə böyük kadr yolda olanda (və ekran dəyişməyəndə) axını
+      ilişmiş sanıb bağlantını qoparırdı. İndi məlumat gəlirsə qopartmır; kompüter hostunda bu yoxlama
+      heç vaxt qopartmır (yalnız telefon hostunda, əvvəlki kimi).
+    – "Dürtmə" iki bütöv kadr göndərtdirirdi — xətt tıxanırdı. İndi bir dəfə təzə kadr istənir.
+    – Qarşı kompüter 20 san-lik soket vaxt limiti GÖNDƏRMƏYƏ də tətbiq edirdi: böyük kadr uzun gedəndə
+      sessiya qopurdu. İndi ölü client ayrıca yoxlanılır, göndərmə kəsilmir.
+    – Canlılıq siqnalı ekran tutma ilə eyni dövrdə idi (kilid ekranı/UAC-da dayanırdı) — indi ayrı gedir.
+    – Siçan/klaviatura Windows xətası və ya bir mesajın emalında xəta bütün bağlantını bağlayırdı — indi yox.
+    – "Cavab yoxdur" gözləməsi 9 → 12 san (Tailscale yolu dəyişəndə qısa fasilə qopma sayılmasın).
+  • Başlıqda yeni xəbərdarlıqlar: "⏳ zəif internet — görüntü yüklənir…" və "⚠ Qarşı kompüterin ekranı
+    tutulmur (kilid ekranı, UAC və ya monitor sönüb) — bağlantı yaşayır".
+  • Qopma səbəbi hər iki tərəfdə error.log-a yazılır (%APPDATA%\SamirRemote\error.log).
+  • Bütün yeni yazılar ingilis dilində də var.
+
+SAMIRBEAM 6.1 — TELEFONUN YUXARI PANELİ KOMPÜTERDƏ GÖRÜNÜR + SƏS YALNIZ KOMPÜTERDƏ
+=================================================================================
+  • Kompüterdən telefonu idarə edəndə yuxarıdan aşağı çəkilən panel (Wi-Fi, bildirişlər, idarə mərkəzi)
+    telefonda açılırdı, amma kompüterdə görünmürdü: bəzi telefonlar (vivo, Xiaomi…) bu paneli ekran
+    paylaşımından gizlədir. İndi panel açıq olanda telefon onun şəklini Əlçatımlılıq vasitəsilə göndərir
+    (~3 kadr/san, Android 11+), panel bağlananda adi axın davam edir.
+    Vacib: yeniləmədən sonra telefonda bir dəfə Ayarlar → Əlçatımlılıq → SamirBeam-ı SÖNDÜRÜB YENİDƏN AÇ
+    (yeni "ekran şəkli" icazəsi belə aktiv olur). Alınmasa pəncərə başlığında xəbərdarlıq çıxır.
+  • Yuxarı kənardan çəkmə: sağ yarı — idarə mərkəzi / Wi-Fi, sol yarı — bildirişlər; alt paneldə "⚙ Wi-Fi" düyməsi.
+  • Telefonun səsi kompüterə gələndə telefonun özündə media səsi söndürülür (TikTok iki yerdə səslənmir),
+    bağlantı bitəndə geri qaytarılır. Telefon menyusu → "Telefonda səssiz et (səs yalnız kompüterdə)".
+  • Bütün yazılar ingilis dilində də var.
+
+SAMIRBEAM 5.9 — AÇILIŞ SƏSİ ("KOSMİK QAPI AİLƏSİ")
+=================================================
+  • Proqram açılanda animasiyaya uyğun sakit səs: hərflər düşərkən hava axını, xətt açılanda metal klik və
+    yüngül zəng, idarəetmə səhnəsində iki zərif siqnal, sonda klik. Bağlantı səsləri ilə eyni üslub.
+  • Ayarlarda "Səslər" söndürülübsə açılış səsi də çalınmır. Gizli (saatın yanında) başlayanda səs yoxdur.
+
+SAMIRBEAM 5.8 — QISA VƏ AYDIN "PROBLEM KİMDƏDİR" YAZISI
+=======================================================
+  • Qırmızı ekranda artıq "Səbəb: …" və uzun siyahı yoxdur — başlıq ("… yenidən qoşulur (2/15)") və altında
+    sarı ⚠ sətir: "⚠ Problem telefondadır: ekran kilidlənib və ya ekran paylaşımı dayandı, internet kəsilib,
+    SamirBeam bağlanıb." (kompüter üçün: "kompüter sönülü və ya yuxudadır, SamirBeam bağlanıb və ya internet kəsilib").
+  • "Windows Firewall bağlayır" sözü bütün xəbərdarlıqlardan çıxarıldı.
+  • Dar pəncərədə yazının kənarlardan kəsilməsi düzəldi.
+  • Bütün yazılar ingilis dilində də var.
+
+SAMIRBEAM 5.7 — KOMPÜTERDƏN TELEFONA QOPANDA DA SƏBƏBLƏR
+========================================================
+  • Kompüterdən telefona (və ya başqa kompüterə) bağlantı qopanda qırmızı ekranda səbəb və izah yazılır:
+    "Səbəb: Cavab yoxdur • Telefon sönüb, yuxuya gedib…", "Port bağlıdır • Telefon kilidlənib…" və s.
+    Avtomatik yenidən qoşulma zamanı hər cəhdin nömrəsi və səbəbi görünür (3/15).
+  • Telefon kilidlənəndə / paylaşım dayananda kompüter bunu "qarşı tərəf qəsdən kəsdi" sanırdı və yenidən
+    qoşulmurdu — düzəldi (APK 6.1). İndi yalnız telefonda "Bağlantını kəs" basılanda avtomatik qayıtmır.
+  • Telefonda: təkrar cəhd səbəbləri ən ehtimallısı əvvəldə yazılır (kompüter sönüb/yuxudadır…).
+  • Bütün yazılar ingilis dilində də var.
+
+SAMIRBEAM 5.6 — PROBLEM KİMDƏDİRSƏ O QIRMIZI
+============================================
+  • Bağlantı kəsiləndə proqram özü yoxlayır: bu kompüterin interneti var? Varsa problem qarşı tərəfdədir —
+    qarşı cihaz QIRMIZI, bu kompüter YAŞIL. Yoxdursa problem bu kompüterdədir — bu kompüter qırmızı,
+    qarşı tərəf boz (vəziyyəti bilinmir). Altında izah yazılır: "⚠ Problem telefondadır: …".
+  • Qırmızı ekranın ortasındakı qara dairə silindi, fon daha hamar keçidli oldu.
+  • Bütün bu yazılar ingilis dilində də var.
+
+SAMIRBEAM 5.5 — QIRMIZI "BAĞLANTI KƏSİLDİ" EKRANI + İDARƏETMƏ ANİMASİYASI + İNGİLİS DİLİ
+=====================================================================================
+  • Bağlantı kəsiləndə ekran tünd qırmızı olur: şüa ortadan qırılır, ortada ✕ işarəsi, aydın yazı.
+    Avtomatik yenidən qoşulanda qırıq-qırıq qırmızı şüa yanıb-sönür. Qəsdən kəsiləndə və ya alınmayanda
+    "⟳ Yenidən qoşul" düyməsi çıxır (pəncərəni bağlamağa ehtiyac yoxdur).
+  • Açılışda: hərflərdən sonra kiçik səhnə — əvvəl telefondan kompüter idarə olunur (toxunuş → siqnal →
+    kursor klikləyir), sonra kompüterdən telefon (klik → siqnal → barmaq sürüşdürür).
+  • Dil ingiliscəyə dəyişəndə baxış pəncərəsi, bağlantı/kəsilmə yazıları, səs/animasiya/admin ayarları
+    və rədd mesajları da ingiliscə olur (qarşı tərəfin dilindən asılı deyil).
+
+SAMIRBEAM 5.4 — YAŞIL QOŞULMA KEÇİDİ + YENİ AÇILIŞ ANİMASİYASI
+==============================================================
+  • Açılış: hərflər bir-bir yuxarıdan fırlanaraq düşür, sözün üstündən işıq zolağı keçir, altında
+    parıltılı şüa ortadan açılır, uclarından qığılcımlar səpələnir, alt yazı hərf-hərf yazılır. Səssiz.
+  • Qoşulanda: 1.5 saniyə tünd yaşıl fon, BU kompüterdən qarşı tərəfə (telefon/kompüter) parlaq
+    xətt axır, çatanda hədəf nəbz edir — sonra ekran açılır. Yenidən qoşulanda qısa effekt.
+  • Telefondan (APK 5.8) kompüterə qoşulanda xətt telefondan kompüterə gedir.
+
+SAMIRBEAM 5.3 — AÇILIŞ ANİMASİYASI + "KOSMİK QAPI" SƏSLƏRİ
+=========================================================
+  • Açılış: "SamirBeam" hərfləri aralı başlayıb yerinə yığılır (səssiz).
+  • Səslər — "Kosmik qapı": qoşulanda elmi-fantastik qapı açılır (klik + hava "pşşş" + metal zəng),
+    qopanda qapı ağır "dum" zərbəsi ilə bağlanır. Telefonda və kompüterdə eyni səsdir.
+  • Qoşuldu: şüa birləşir, yaşıl dalğa. Bağlantı qopdu: şüa qırılır (narıncı);
+    yenidən qoşulanda qırıq-qırıq şüa yanıb-sönür.
+  • Kimsə bu kompüterə qoşulanda: yuxarıdakı yaşıl zolaq sürüşüb gəlir və səs çalınır; ayrılanda başqa səs.
+  • Ayarlar → "Səslər", "Animasiyalar", "Səs səviyyəsi" (sürgünü buraxanda sınaq səsi çalır).
+    Səslər proqramın içində yaradılır (heç bir fayl endirilmir).
+  • Düzəlişlər:
+    – Telefon bir anlıq qopub dərhal qayıdanda kompüterdə "ayrıldı → yenə qoşuldu" bildirişi və zolağın
+      yanıb-sönməsi artıq olmur.
+    – "Bağlantını kəs" basanda qarşı tərəf 1–2 saniyə sonra avtomatik geri qoşulurdu. İndi qəsdən
+      kəsildiyi bildirilir və avtomatik qayıtmır (hər iki tərəfdə).
+    – Yenidən qoşulanda baxış pəncərəsi əvvəlki yerində və ölçüsündə (tam ekranda) açılır.
+
+SAMIRBEAM 5.1 — QOPMALAR VƏ TASK MANAGER DÜZƏLDİ
+=================================================
+  • Telefondan (APK 5.5) kompüterə baxanda tez-tez "bağlantı kəsildi → yenidən qoşuldu" olurdu.
+    Səbəb: telefon bir anlıq şəbəkə donmasından sonra eyni anda 2 dəfə qoşulurdu, kompüter isə
+    "eyni cihaz təzədən gəldi" deyə köhnəni bağlayırdı → qısa qopma-qoşulma dövrəsi. Düzəldildi
+    (APK 5.5 tərəfində). İndi hər bitən sessiyanın SƏBƏBİ error.log-a yazılır:
+    %APPDATA%\SamirRemote\error.log  (problem qalsa bu faylı göndər).
+  • Task Manager özü açılmırdı — telefondakı "Tapşırıq meneceri" düyməsinə təsadüfən toxunulurdu.
+    İndi o düymə əvvəlcə soruşur.
+  • Task Manager idarə olunmurdu: Windows adi proqramın admin pəncərələrinə klik göndərməsini
+    qadağan edir. Həll: Ayarlar → "Administrator rejimi" ✔ → UAC-da "Bəli". Proqram admin kimi
+    yenidən açılır və Windows açılanda da özü admin kimi başlayır. Bundan sonra Task Manager,
+    regedit, quraşdırıcılar idarə olunur. (UAC-ın özü — qaralmış ekrandakı Bəli/Xeyr — yenə idarə
+    olunmur, bu Windows qaydasıdır.)
+  • Qarşı tərəfdə admin pəncərə önə çıxanda baxış pəncərəsinin başlığında/telefonda xəbərdarlıq
+    görünür: "admin pəncərə — idarə olunmur".
+
+SAMIRBEAM 5.0 — TELEFONA QOŞULANDA EKRAN SÖNMÜR
+================================================
+  • Telefona (APK 5.4+) qoşulan kimi telefonun ekranı sönmür; bağlantını kəsən kimi telefon
+    öz normal sönmə vaxtına qayıdır. Telefonun ayarlarına heç nə yazılmır.
+  • Kompüter hər 3 saniyədən bir "buradayam" siqnalı göndərir: kompüter sönsə / internet
+    kəsilsə telefon bunu 20 saniyəyə görür və ekranı normala qaytarır (açıq qalıb batareyanı
+    bitirmir). Bu kompüterə qoşulan siqnallı client-lər də 20 saniyəyə buraxılır.
+  • Telefon panelindəki "🔒 Kilidlə" ekranı açıq saxlamağı dayandırır; "💡 Ekranı yandır" və
+    ya ekrana toxunuş yenidən başladır.
+
+SAMIRBEAM 4.9 — XƏTA DÜZƏLİŞLƏRİ
+================================
+  • Telefona qoşulanda açılan boş qara CMD pəncərəsi düzəldildi (ffmpeg gizli işləyir).
+  • Avtomatik yenidən qoşulma ilk uğursuz cəhddə çökürdü və pəncərə "yenidən qoşulur…"-da
+    əbədi qalırdı — düzəldildi.
+  • Cihaz kartlarının (onlayn/oflayn) yenilənməsi bir xətadan sonra dayanırdı — düzəldildi.
+  • Proqramı ikinci dəfə açanda köhnə pəncərə görünməyə bilərdi — düzəldildi.
+  • Telefon videosu: PyAV quraşdırılırsa ~0.2 san daha az gecikmə (istəyə bağlı, avtomatik);
+    alınmasa ffmpeg ilə işləyir. Bağlanan ffmpeg prosesləri artıq fonda qalmır.
+
+SAMIRBEAM 4.8 — VİDEO REJİMİ AVTOMATİK
+======================================
+  • Telefonu idarə edəndə proqram özü seçir: H.264 (axıcı, az internet) alınırsa onu,
+    alınmırsa JPEG. H.264 işləməyən telefonu 3 gün yadda saxlayır — hər dəfə sınayıb
+    qopmur. (Telefonda APK 5.3 lazımdır; orada da 🎞 Video = "avto".)
+
+SAMIRBEAM 4.7 — YENİ: "EKRAN DONUR, 0 kadr/san 0 KB/s" DÜZƏLDİLDİ
+====================================================================
+  • Bağlantı səssizcə ölürsə (Wi-Fi/mobil dəyişdi, Tailscale relay dəyişdi, telefon yuxuya
+    getdi) pəncərə artıq əbədi donub qalmır: ~9 saniyədə aşkar edilir və avtomatik yenidən
+    qoşulur. Başlıqda "⚠ N san cavab yoxdur — yoxlanılır…" görünür.
+  • Yenidən qoşulanda "Bu kompüter hazırda başqa bağlantıdadır" xətası artıq çıxmır —
+    eyni cihazdan gələn köhnə (ölü) sessiya avtomatik bağlanır.
+  • Kilid ekranı, UAC pəncərəsi, rezolyusiya/monitor dəyişəndə axın artıq qırılmır —
+    ekran qayıdanda özü bərpa olur.
+  • Telefonda görüntü ilişəndə (kodlayıcı dayanıb) proqram bunu klikdən sonra görür və
+    axını özü yenidən başladır; alınmasa yenidən qoşulur.
+  • H.264 dekoder (ffmpeg) ölərsə avtomatik yenidən açılır.
+  • Telefon tərəfi üçün tam düzəliş SamirBeam APK 5.2-dədir.
+
+SAMIR REMOTE 2.6 — TƏLİMAT
+==========================
+
+YENİ 2.6-da — TELEFONU İDARƏ ETMƏK (Samir Remote telefon tətbiqi ilə):
+  • Telefonda Samir Remote → "Uzaqdan girişə icazə ver". Telefonun ünvanını
+    (100.x.x.x) burada yuxarıda yaz → Qoşul. Telefonda "İcazə ver" bas
+    (və ya telefonda şifrə rejimi seçilibsə — şifrəni yaz).
+  • Pəncərənin altında telefon düymələri: Geri · Ana ekran · Son tətbiqlər ·
+    Bildirişlər · Səs −/+ · Kilidlə. Yuxarıda "Telefon" menyusunda daha çoxu.
+  • Telefonun səsi burada çalır (🔈 Səs düyməsi ilə aç/bağla).
+  • Sol klik = toxunuş, sıxıb saxla = uzun basma, dart = sürüşdür (canlı),
+    sağ klik = Geri, təkər = yuxarı/aşağı. Ctrl+C telefonda seçilən mətni
+    bura kopyalayır, Ctrl+V buradakını telefona yapışdırır.
+  • Fayllar → "Fayl göndər" telefona atır (Download/SamirRemote qovluğuna),
+    "Telefondan fayl al" telefonun Kamera, Yükləmələr, WhatsApp və s.
+    qovluqlarını açır. (Telefonda "Fayllara icazə ver" bir dəfə lazımdır.)
+  • "Cihazlarım"-da telefonlar 📱 ikonu və batareya faizi ilə görünür.
+
+Bu bir proqramdır. Hər kompüterdə eyni proqram işləyir, AnyDesk kimi:
+  • Solda "BU KOMPÜTER" — bu kompüterin ünvanı və uzaqdan giriş ayarları.
+  • Sağda "Cihazlarım" — qoşulduğun kompüter və telefonlar (kart şəklində).
+
+
+1) HƏR KOMPÜTERDƏ QURAŞDIRMA (Python lazım deyil)
+-------------------------------------------------
+  1. Zip-i ÇIXART (sağ klik → Extract All). Zip-in içindən açma!
+  2. QURASDIR.bat-a iki dəfə bas. Hər şeyi özü edir:
+       • Python yoxdursa yükləyib qurur (yalnız bu proqram üçün, ~25 MB)
+       • lazımi kitabxanaları qurur
+       • masaüstünə "Samir Remote" qısayolu qoyur
+       • Firewall icazəsi istəyir (çıxan pəncərədə "Yes/Bəli" bas)
+       • Tailscale yoxdursa qurmağı təklif edir
+       • sonda proqramı açır
+  3. Sonra proqramı masaüstündəki "Samir Remote" ilə aç.
+
+  Yeniləmək: yeni zip-i çıxart, yenə QURASDIR.bat — ayarlar və cihazlar qalır.
+  Silmək: SILMEK.bat.
+
+  "Windows protected your PC" çıxsa: "More info" → "Run anyway".
+
+  (İstəyə görə: build_exe.bat tək SamirRemote.exe faylı yığır — Python olan
+  kompüterdə işlədilir.)
+
+
+2) İNTERNET ÜZƏRİNDƏN: TAILSCALE
+-------------------------------
+  tailscale.com-dan Tailscale-i bütün kompüterlərə (və telefona) qur,
+  hamısında EYNİ hesabla daxil ol. Samir Remote-un solunda görünən
+  100.x.x.x ünvanı həmin kompüterin ünvanıdır.
+
+
+3) İDARƏ OLUNACAQ KOMPÜTERDƏ
+---------------------------
+  • SamirRemote.exe-ni aç.
+  • "⚠ Şifrə təyin et" düyməsinə bas (ən az 8 simvol).
+  • "Uzaqdan girişə icazə" AÇIQ olsun (yaşıl).
+  • ⚙ Ayarlar → "Windows açılanda avtomatik başla" — kompüter yenidən
+    başlasa da proqram saatın yanında gizli işləyir.
+  • Windows Firewall icazə soruşsa "Allow" bas.
+
+  Giriş qaydaları (⚙ Ayarlar):
+    – Şifrə ilə: şifrəni bilən dərhal qoşulur (orada adam olmasa da).
+    – Təsdiq ilə: şifrə lazım deyil, amma qarşıda oturan adam
+      "İcazə ver" basmalıdır (30 saniyə; cavab olmasa rədd edilir).
+    – Şifrə + təsdiq: hər ikisi.
+
+  Kimsə qoşulanda ekranın yuxarısında QIRMIZI zolaq çıxır:
+  "… bu kompüteri uzaqdan idarə edir  [Bağlantını kəs]".
+
+
+4) SƏNİN KOMPÜTERİNDƏ
+--------------------
+  Yuxarıda ünvanı yaz → "Qoşul". Kompüter kartlara əlavə olunur.
+  Növbəti dəfə karta bir klik kifayətdir.
+
+  Kartdakı nöqtə:  ● yaşıl = onlayn   ● narıncı = məşğul   ● boz = oflayn
+  Sağ klik: adını dəyiş, ünvanı dəyiş, saxlanan şifrəni sil, siyahıdan sil.
+
+
+5) UZAQ EKRAN PƏNCƏRƏSİ
+----------------------
+  • Fayl göndər: faylı/qovluğu pəncərənin üstünə SÜRÜKLƏ
+    (və ya menyu: Fayllar → Fayl göndər…).
+    Qarşıda düşdüyü yer: Masaüstü\SamirRemote faylları (Ayarlarda dəyişmək olar).
+  • Fayl al: Fayllar → "Qarşı kompüterdən fayl al…" — qarşının disklərini
+    gəz, seç, "Seçilənləri endir".
+  • Ctrl+C / Ctrl+V: mətn iki kompüter arasında avtomatik keçir.
+  • Monitor: qarşıda 2+ ekran varsa, menyudan seç.
+  • Keyfiyyət: "Avtomatik" (standart) internetə görə özü tənzimləyir.
+    Yalnız dəyişən hissələr göndərilir və görüntü geri qalmır.
+  • Pəncərənin başlığında canlı göstəricilər:
+      "20 kadr/san · 150 KB/s · gecikmə 40 ms · keyfiyyət 4/5 · birbaşa ✓"
+    Əgər "RELAY … (yavaş)" yazılıbsa — Tailscale birbaşa qoşula bilmir,
+    donmanın səbəbi odur (hər iki tərəfdə Tailscale-i yenidən başlat,
+    mobil internet yox, Wi-Fi/kabel işlət, routerdə UPnP-ni aç).
+  • Tam ekran: Ctrl+Shift+F12.
+
+
+6) ANDROID TELEFON
+-----------------
+  "+ Android telefon" bas və pəncərədəki addımları et:
+    1. Telefona Tailscale qur, eyni hesabla gir.
+    2. Developer options → Wireless debugging-i aç.
+    3. İlk dəfə: "Pair device with pairing code" → IP, pair portu və kodu
+       yazıb "Cütləşdir".
+    4. Qoşulma portunu yazıb yadda saxla, sonra karta bas.
+  İlk dəfə scrcpy proqramı avtomatik endirilir (~10 MB).
+  Telefon Wi-Fi-da olmalıdır (kompüter isə istənilən yerdə ola bilər).
+  Telefon yenidən başlayanda port dəyişir — kartda sağ klik → Telefon ayarları.
+
+  iPhone: Apple başqa proqramlara iPhone-u idarə etməyə icazə vermir.
+
+
+FAYLLAR HARADADIR
+-----------------
+  Ayarlar, cihaz siyahısı, xəta jurnalı: %APPDATA%\SamirRemote\
+  Saxlanan şifrələr Windows-un öz şifrələməsi ilə qorunur (başqa
+  kompüterdə və ya başqa istifadəçidə açılmır).
+  Bir şey işləməsə: %APPDATA%\SamirRemote\error.log faylını göndər.

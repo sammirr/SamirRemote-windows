@@ -1,0 +1,6 @@
+mss
+pillow
+pynput
+pystray
+tkinterdnd2
+imageio-ffmpeg

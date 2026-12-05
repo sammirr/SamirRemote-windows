@@ -1,0 +1,109 @@
+name: Build SamirBeam for Windows
+# Builds SamirBeam.exe + SamirBeam-Setup-<version>.exe on a GitHub Windows machine, tests both
+# (self-test of the exe, silent install → self-test of the installed copy → silent uninstall)
+# and publishes them in Releases. Upload the contents of the WIN zip (the SamirRemote folder) to this repo.
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Find the program folder
+        shell: pwsh
+        run: |
+          # SamirRemote.pyw may be in the repo root or in a subfolder; if there are several copies, the highest version wins
+          $best = $null; $bestVer = [version]'0.0'
+          Get-ChildItem -Path . -Recurse -Filter SamirRemote.pyw -File |
+            Where-Object { $_.FullName -notmatch '\\\.git\\' } | ForEach-Object {
+              $cp = Join-Path $_.DirectoryName 'app\common.py'
+              if (Test-Path $cp) {
+                $m = Select-String -Path $cp -Pattern 'APP_VERSION\s*=\s*"([0-9.]+)"' | Select-Object -First 1
+                if ($m) {
+                  $v = [version]$m.Matches[0].Groups[1].Value
+                  if ($v -gt $bestVer) { $bestVer = $v; $best = $_.DirectoryName }
+                }
+              }
+            }
+          if (-not $best) { throw 'SamirRemote.pyw + app\common.py not found — upload the contents of the WIN zip' }
+          "SRC=$best" >> $env:GITHUB_ENV
+          "VER=$bestVer" >> $env:GITHUB_ENV
+          Write-Host "Program folder: $best  version: $bestVer"
+
+      - name: Build SamirBeam.exe and the Setup (same scripts as build_setup.bat)
+        shell: powershell
+        run: |
+          # GitHub starts PowerShell steps with ErrorActionPreference=Stop; pip/PyInstaller write normal logs to
+          # stderr, which would then abort the build — every command's result is checked explicitly instead.
+          $ErrorActionPreference = 'Continue'
+          $py = (Get-Command python).Source
+          & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:SRC\installer\build_setup.ps1" -NoOpen -Python $py
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:TEMP\SamirBeam_exe_build.log" -ErrorAction SilentlyContinue | Select-Object -Last 80; throw "build failed ($LASTEXITCODE)" }
+          if (-not (Test-Path "$env:SRC\SamirBeam.exe")) { throw 'SamirBeam.exe missing' }
+          if (-not (Test-Path "$env:SRC\SamirBeam-Setup-$env:VER.exe")) { throw 'Setup missing' }
+          exit 0
+
+      - name: Test the Setup (silent install, self-test, uninstall)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $setup = "$env:SRC\SamirBeam-Setup-$env:VER.exe"
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/LANG=en', '/TASKS=desktopicon,firewall', "/LOG=`"$env:RUNNER_TEMP\install.log`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(600000)) { throw 'install timed out' }
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" | Select-Object -Last 60; throw "install failed ($($p.ExitCode))" }
+          $app = Join-Path $env:ProgramFiles 'SamirBeam\SamirBeam.exe'
+          if (-not (Test-Path $app)) { throw "not installed: $app" }
+          Write-Host "installed: $app"
+          $rule = (netsh advfirewall firewall show rule name=SamirBeam verbose) -join "`n"
+          if ($rule -notmatch [regex]::Escape($app)) { Write-Host $rule; throw 'firewall rule missing' }
+          Write-Host 'firewall rule: OK'
+          $rep = "$env:RUNNER_TEMP\selftest-installed.txt"
+          $t = Start-Process $app -ArgumentList '--selftest', "`"$rep`"" -PassThru
+          $null = $t.Handle
+          if (-not $t.WaitForExit(180000)) { throw 'self-test timed out' }
+          Get-Content $rep -Encoding UTF8
+          if ($t.ExitCode -ne 0) { throw "installed exe self-test failed ($($t.ExitCode))" }
+          $un = Join-Path $env:ProgramFiles 'SamirBeam\unins000.exe'
+          $u = Start-Process $un -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+          $null = $u.Handle
+          $u.WaitForExit(300000) | Out-Null
+          # the Inno uninstaller re-launches itself from TEMP and the first process exits at once — wait for the files
+          $deadline = (Get-Date).AddMinutes(3)
+          while ((Test-Path $app) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (Test-Path $app) { throw 'uninstall left SamirBeam.exe behind' }
+          Start-Sleep -Seconds 3
+          $rule = (netsh advfirewall firewall show rule name=SamirBeam verbose) -join "`n"
+          if ($rule -match [regex]::Escape($app)) { throw 'uninstall left the firewall rule behind' }
+          Write-Host 'install / self-test / uninstall: OK'
+          exit 0   # the last netsh query returns 1 (rule gone) — that is the expected result
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SamirBeam-Windows-${{ env.VER }}
+          path: |
+            ${{ env.SRC }}\SamirBeam.exe
+            ${{ env.SRC }}\SamirBeam-Setup-${{ env.VER }}.exe
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}
+          name: SamirBeam ${{ env.VER }} (Windows)
+          files: |
+            ${{ env.SRC }}\SamirBeam-Setup-${{ env.VER }}.exe
+            ${{ env.SRC }}\SamirBeam.exe
+          make_latest: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
