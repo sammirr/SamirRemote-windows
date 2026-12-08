@@ -11,7 +11,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import messagebox
 
-from . import setup_check, fx
+from . import setup_check, fx, adb_setup
 from . import phone
 from . import ui_theme as T
 from . import winutil
@@ -404,6 +404,8 @@ class App:
         m.add_command(label=tr("Gələn fayllar qovluğunu aç", "Open the incoming files folder"), command=self.open_inbox)
         m.add_command(label=tr("Kompüter əlavə et…", "Add computer…"), command=self.add_pc)
         m.add_command(label=tr("Android telefon əlavə et…", "Add Android phone…"), command=lambda: PhoneDialog(self))
+        m.add_command(label=tr("📱 Telefonu avtomatik qur (USB)…", "📱 Set up the phone automatically (USB)…"),
+                      command=lambda: adb_setup.open_dialog(self))
         m.add_command(label=tr("Komponentləri yoxla (Firewall, Tailscale…)", "Check components (Firewall, Tailscale…)"),
                       command=lambda: setup_check.run_check(self, manual=True))
         m.add_separator()
@@ -759,14 +761,14 @@ class App:
                 self.host.start()
             except OSError as ex:
                 self.host = None
-                self.host_error = tr(f"Port {self.settings['port']} açıla bilmədi — köhnə server.py "
-                                   f"açıq qala bilər. ({ex.strerror or ex})",
-                                   f"Port {self.settings['port']} couldn't be opened — an old server.py "
-                                   f"may still be running. ({ex.strerror or ex})")
+                self.host_error = tr(f"Port {self.settings['port']} açıla bilmədi — SamirBeam-ın başqa nüsxəsi "
+                                   f"(exe və ya köhnə versiya) və ya başqa proqram (VNC) onu tutub. ({ex.strerror or ex})",
+                                   f"Port {self.settings['port']} couldn't be opened — another copy of SamirBeam "
+                                   f"(exe or an old version) or another program (VNC) holds it. ({ex.strerror or ex})")
             except ImportError as ex:
                 self.host = None
-                self.host_error = tr(f"Lazımi kitabxana yoxdur: {ex.name}. qur.bat-ı işə sal.",
-                                   f"A required library is missing: {ex.name}. Run qur.bat.")
+                self.host_error = tr(f"Lazımi kitabxana yoxdur: {ex.name}. QURASDIR.bat-ı yenidən işə sal.",
+                                   f"A required library is missing: {ex.name}. Run QURASDIR.bat again.")
         self.update_host_panel()
 
     def stop_host(self):

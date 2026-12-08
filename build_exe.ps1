@@ -26,16 +26,97 @@ function Step($n, $t) { Write-Host ""; Write-Host "[$n/4] $t" -ForegroundColor C
 function Ok($t)       { Write-Host "      OK  $t" -ForegroundColor Green }
 function Warn($t)     { Write-Host "      !   $t" -ForegroundColor Yellow }
 
-function Find-Python {
-    $own = Join-Path $PyDir 'python.exe'
-    if (Test-Path $own) { return $own }
-    foreach ($k in 'HKCU:\Software\Python\PythonCore\3.12\InstallPath',
-                   'HKLM:\Software\Python\PythonCore\3.12\InstallPath') {
-        if (Test-Path $k) {
-            $p = (Get-ItemProperty $k).'(default)'
-            if ($p -and (Test-Path (Join-Path $p 'python.exe'))) { return (Join-Path $p.TrimEnd('\') 'python.exe') }
+# 6.9: same Python helpers as qurasdir.ps1 (inline on purpose — the GitHub build only knows these files)
+function Test-Py($dir) {
+    # a usable Python: pythonw.exe exists, version 3.10-3.13, tkinter works
+    if (-not $dir) { return $false }
+    $exe = Join-Path $dir 'python.exe'
+    if (-not (Test-Path (Join-Path $dir 'pythonw.exe')) -or -not (Test-Path $exe)) { return $false }
+    try {
+        $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        & $exe -c "import sys, tkinter, ssl; sys.exit(0 if (3,10) <= sys.version_info[:2] <= (3,13) else 1)" *> $null
+        $ok = ($LASTEXITCODE -eq 0)
+        $ErrorActionPreference = $prev
+        return $ok
+    } catch { return $false }
+}
+
+function Find-PyDir {
+    # 1) our private Python   2) Python 3.12/3.13/3.11/3.10 already on this PC (registry + usual folders)
+    if (Test-Py $PyDir) { return $PyDir }
+    $cands = @()
+    foreach ($v in '3.12', '3.13', '3.11', '3.10') {
+        foreach ($root in 'HKCU:\Software\Python\PythonCore', 'HKLM:\Software\Python\PythonCore', 'HKLM:\Software\WOW6432Node\Python\PythonCore') {
+            foreach ($k in "$root\$v\InstallPath", "$root\$v-32\InstallPath") {
+                if (Test-Path $k) {
+                    $p = (Get-ItemProperty $k -ErrorAction SilentlyContinue).'(default)'
+                    if ($p) { $cands += $p.TrimEnd('\') }
+                }
+            }
         }
+        $n = $v.Replace('.', '')
+        $cands += (Join-Path $env:LOCALAPPDATA "Programs\Python\Python$n")
+        $cands += (Join-Path $env:ProgramFiles "Python$n")
     }
+    foreach ($c in $cands) { if (Test-Py $c) { return $c } }
+    return $null
+}
+
+function Install-Python($inst) {
+    # 6.9: when this exact Python was installed before and its folder was deleted by hand,
+    # the Python installer still thinks it is installed: with /quiet it does nothing and returns 0
+    # ("Python qurulmadı (kod: 0)"). Then: uninstall the stale record, install again; last resort — visible installer.
+    $pyLog = Join-Path $env:TEMP 'SamirRemote_python.log'
+    $pyArgs = @('/quiet', 'InstallAllUsers=0', 'PrependPath=0', 'Include_launcher=0',
+              'Include_test=0', 'Include_doc=0', 'Include_tcltk=1', 'Include_pip=1',
+              'Shortcuts=0', 'AssociateFiles=0', "TargetDir=`"$PyDir`"", '/log', "`"$pyLog`"")
+    $p = Start-Process -FilePath $inst -ArgumentList $pyArgs -Wait -PassThru
+    $py = Find-PyDir
+    if ($py) { return $py }
+
+    # Only clean the record if it points to our folder or to a folder that no longer exists —
+    # never uninstall a working Python the user installed himself.
+    $reg = (Get-ItemProperty 'HKCU:\Software\Python\PythonCore\3.12\InstallPath' -ErrorAction SilentlyContinue).'(default)'
+    if (-not $reg -or $reg.TrimEnd('\') -ieq $PyDir -or -not (Test-Path (Join-Path $reg 'python.exe'))) {
+        Warn "Köhnə Python qeydi tapıldı (kod: $($p.ExitCode)) — təmizlənir və yenidən qurulur..."
+        Start-Process -FilePath $inst -ArgumentList @('/quiet', '/uninstall') -Wait | Out-Null
+        $p = Start-Process -FilePath $inst -ArgumentList $pyArgs -Wait -PassThru
+        $py = Find-PyDir
+        if ($py) { return $py }
+    }
+
+    Warn 'Python quraşdırma pəncərəsi açılır — orada "Install Now" və ya "Repair" bas, bitənə qədər gözlə, sonra pəncərəni bağla.'
+    $vis = @($pyArgs | Where-Object { $_ -ne '/quiet' })
+    $p = Start-Process -FilePath $inst -ArgumentList $vis -Wait -PassThru
+    $py = Find-PyDir
+    if ($py) { return $py }
+    throw "Python qurulmadı (kod: $($p.ExitCode)). Python jurnalı: $pyLog"
+}
+
+function Ensure-Pip($exe) {
+    # 7.1: a Python without pip ("No module named pip") — e.g. a half-installed or repaired Python.
+    # First Python's own ensurepip (offline), then get-pip.py from pypa.io.
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try {
+        & $exe -m pip --version *> $null
+        if ($LASTEXITCODE -eq 0) { return }
+        Warn 'pip yoxdur — qurulur / pip missing — installing...'
+        & $exe -m ensurepip --upgrade --default-pip *> $null
+        & $exe -m pip --version *> $null
+        if ($LASTEXITCODE -eq 0) { Ok 'pip quruldu / pip installed'; return }
+        $gp = Join-Path $env:TEMP 'get-pip.py'
+        Invoke-WebRequest -Uri 'https://bootstrap.pypa.io/get-pip.py' -OutFile $gp -UseBasicParsing -ErrorAction Stop
+        & $exe $gp --no-warn-script-location *> $null
+        Remove-Item $gp -Force -ErrorAction SilentlyContinue
+        & $exe -m pip --version *> $null
+        if ($LASTEXITCODE -ne 0) { throw 'pip qurulmadı / pip could not be installed. İnterneti yoxla.' }
+        Ok 'pip quruldu / pip installed'
+    } finally { $ErrorActionPreference = $prev }
+}
+
+function Find-Python {
+    $d = Find-PyDir
+    if ($d) { return (Join-Path $d 'python.exe') }
     return $null
 }
 
@@ -56,17 +137,18 @@ try {
         Write-Host '      Python yüklənir (yalnız SamirBeam üçün) / downloading Python...'
         $inst = Join-Path $env:TEMP $PyFile
         Invoke-WebRequest -Uri $PyUrl -OutFile $inst -UseBasicParsing -ErrorAction Stop
-        Start-Process $inst -Wait -ArgumentList '/quiet', 'InstallAllUsers=0', 'PrependPath=0', 'Include_test=0',
-                  'Include_launcher=0', 'Shortcuts=0', 'AssociateFiles=0', "TargetDir=`"$PyDir`""
-        $Py = Find-Python
-        if (-not $Py) { throw 'Python qurulmadı / Python could not be installed' }
+        if (-not (Test-Path $inst) -or (Get-Item $inst).Length -lt 1000000) { throw 'Python yüklənmədi / download failed (internet?)' }
+        Write-Host '      Qurulur / installing (1-2 dəq/min)...'
+        try { $Py = Join-Path (Install-Python $inst) 'python.exe' }
+        finally { Remove-Item $inst -Force -ErrorAction SilentlyContinue }
     }
     Ok $Py
+    Ensure-Pip $Py
 
     Step 2 'Kitabxanalar + PyInstaller qurulur / installing libraries (1-3 dəq/min)'
     & $Py -m pip install --upgrade --disable-pip-version-check --no-warn-script-location -q pip
     & $Py -m pip install --upgrade --disable-pip-version-check --no-warn-script-location -q -r (Join-Path $Src 'requirements.txt') pyinstaller
-    if ($LASTEXITCODE -ne 0) { throw 'pip install alınmadı / failed (internet?)' }
+    if ($LASTEXITCODE -ne 0) { throw 'Kitabxanalar qurulmadı / pip install failed — yuxarıdakı pip xətasına bax (internet / antivirus?)' }
     $collect = @('--collect-all', 'tkinterdnd2', '--collect-all', 'imageio_ffmpeg')
     & $Py -m pip install --upgrade --disable-pip-version-check --no-warn-script-location -q av *> $null
     & $Py -c "import av" *> $null
@@ -85,7 +167,7 @@ try {
     Push-Location $Src
     try { & $Py @pyiArgs } finally { Pop-Location }
     $exe = Join-Path $Work 'dist\SamirBeam.exe'
-    if (-not (Test-Path $exe)) { throw 'exe yaranmadı / exe was not created — loga bax: ' + $Log }
+    if (-not (Test-Path $exe)) { throw 'exe yaranmadı / exe was not created. Antivirus (Windows Defender) onu silmiş ola bilər — Qoruma tarixçəsinə bax. Log: ' + $Log }
 
     Step 4 'Yoxlanılır / self-test'
     $rep = Join-Path $Work 'selftest.txt'

@@ -10,7 +10,7 @@ import threading
 import time
 
 APP_NAME = "SamirBeam"
-APP_VERSION = "6.7"
+APP_VERSION = "7.2"
 PROTO_VERSION = 3
 DEFAULT_PORT = 5900
 CHUNK = 192 * 1024                 # file chunk size

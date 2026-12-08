@@ -106,14 +106,16 @@ REASONS = {
                 "Qarşı kompüter cavab verir, amma bu portda heç nə dinləmir.\n\n"
                 "• Qarşıda SamirBeam açıq deyil, və ya\n"
                 "• \"Uzaqdan girişə icazə\" BAĞLI-dır, və ya\n"
-                "• Sol paneldə qırmızı \"Port açıla bilmədi\" yazılıb (köhnə server.py hələ işləyir —\n"
-                "  Task Manager-də python-u bağla), və ya\n"
+                "• Sol paneldə qırmızı \"Port açıla bilmədi\" yazılıb (SamirBeam-ın başqa nüsxəsi və ya\n"
+                "  başqa proqram (VNC) bu portu tutub — Task Manager-də bağla), və ya\n"
                 "• Port fərqlidir (Ayarlarda port 5900 olmalıdır)."),
     "timeout": ("Cavab yoxdur",
                 "Qarşı kompüter heç cavab vermir.\n\n"
                 "• Kompüter sönülü və ya yuxu rejimindədir, ya da interneti kəsilib.\n"
                 "• Qarşıda SamirBeam bağlanıb.\n"
-                "• Qarşı kompüterdə Tailscale qoşulmayıb (ikonda \"Connected\" olmalıdır)."),
+                "• Qarşı kompüterdə Tailscale qoşulmayıb (ikonda \"Connected\" olmalıdır).\n"
+                "• Qarşı kompüterdə Windows Firewall SamirBeam-ı bloklayır — orada SamirBeam-ı\n"
+                "  yenidən aç və Firewall soruşanda \"Bəli/Allow\" bas."),
     "unreachable": ("Şəbəkə tapılmır",
                     "Bu ünvana yol yoxdur.\n\n"
                     "• BU kompüterdə Tailscale qoşulmayıb və ya fərqli hesabdadır.\n"
@@ -121,7 +123,7 @@ REASONS = {
     "old": ("Köhnə versiya",
             "Qarşıda SamirBeam-un köhnə versiyası işləyir.\n\n"
             "• Qarşıda da yeni zip-i çıxarıb QURASDIR.bat-ı işə sal.\n"
-            "• Köhnə server.py pəncərəsi açıqdırsa, onu bağla."),
+            "• Köhnə SamirBeam açıqdırsa (saatın yanındakı ikon), onu bağla."),
     "other": ("Başqa proqram",
               "Bu portda SamirBeam yox, başqa proqram işləyir. Port nömrəsini yoxla."),
 }
@@ -130,14 +132,16 @@ REASONS_EN = {
                 "The other computer answers, but nothing is listening on this port.\n\n"
                 "• SamirBeam isn't running there, or\n"
                 "• \"Allow remote access\" is OFF, or\n"
-                "• The left panel shows a red \"Port couldn't be opened\" (an old server.py is still running —\n"
-                "  close python in Task Manager), or\n"
+                "• The left panel shows a red \"Port couldn't be opened\" (another copy of SamirBeam or\n"
+                "  another program (VNC) holds the port — close it in Task Manager), or\n"
                 "• The port is different (it should be 5900 in Settings)."),
     "timeout": ("No reply",
                 "The other computer doesn't answer at all.\n\n"
                 "• The computer is off or asleep, or lost its internet.\n"
                 "• SamirBeam was closed there.\n"
-                "• Tailscale isn't connected on the other computer (the icon should say \"Connected\")."),
+                "• Tailscale isn't connected on the other computer (the icon should say \"Connected\").\n"
+                "• Windows Firewall on the other computer blocks SamirBeam — reopen SamirBeam there\n"
+                "  and click \"Allow\" when the Firewall asks."),
     "unreachable": ("Network not found",
                     "There's no route to this address.\n\n"
                     "• Tailscale isn't connected on THIS computer or is on another account.\n"
@@ -145,7 +149,7 @@ REASONS_EN = {
     "old": ("Old version",
             "An old version of SamirBeam is running there.\n\n"
             "• Extract the new zip there too and run QURASDIR.bat.\n"
-            "• If an old server.py window is open, close it."),
+            "• If an old SamirBeam is open (icon next to the clock), close it."),
     "other": ("Another program",
               "Not SamirBeam but another program is running on this port. Check the port number."),
 }

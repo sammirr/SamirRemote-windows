@@ -1,3 +1,38 @@
+﻿SAMIRBEAM 7.2 — XƏTA İZAHLARI
+=============================
+  "Cavab yoxdur" izahına Windows Firewall səbəbi əlavə olundu.
+  Köhnə "server.py / qur.bat" adları düzgün adlarla əvəz olundu.
+
+SAMIRBEAM 7.1 — "No module named pip" DÜZƏLİŞİ
+==============================================
+  Python var, amma pip yoxdursa QURASDIR.bat və build_setup.bat onu artıq özü qurur
+  (əvvəl Python-un öz ensurepip-i, alınmasa get-pip.py). Python yoxlamasına ssl də əlavə olundu.
+
+SAMIRBEAM 7.0 — SETUP / EXE YIĞMA DÜZƏLİŞİ
+==========================================
+  build_setup.bat və build_exe.bat-da da "Python qurulmadı" xətası düzəldildi
+  (6.9-dakı QURASDIR düzəlişi ilə eyni). Hazır Python 3.10–3.13 varsa istifadə olunur,
+  köhnə Python qeydi təmizlənir, Python yükləməsi yoxlanılır.
+
+SAMIRBEAM 6.9 — QURAŞDIRMA DÜZƏLİŞİ
+====================================
+  "Python qurulmadı (kod: 0)" xətası düzəldildi. Səbəb: Python əvvəl qurulub,
+  sonra qovluğu silinmişdi — Windows onu hələ "qurulub" sayırdı.
+  İndi QURASDIR.bat köhnə qeydi özü təmizləyib Python-u yenidən qurur,
+  kompüterdə hazır Python 3.10–3.13 varsa onu da tapıb istifadə edir.
+  SILMEK.bat artıq proqramın öz Python-unu da düzgün silir.
+
+SAMIRBEAM 6.8 — TELEFONU USB İLƏ AVTOMATİK QUR
+==============================================
+  ☰ menyu → "📱 Telefonu avtomatik qur (USB)…" → Başla.
+  Telefonu kabel ilə qoş (telefonda bir dəfə "USB sazlama" açıq olmalıdır:
+  Ayarlar → Telefon haqqında → "Versiya nömrəsi"nə 7 dəfə toxun → Tərtibatçı seçimləri → USB sazlama).
+  SamirBeam Google-un rəsmi ADB alətini bir dəfə yükləyir (~7 MB, %APPDATA%\SamirRemote\platform-tools)
+  və telefondakı SamirBeam-a bütün icazələri özü verir: Əlçatanlıq (idarə), məhdud ayarlar, bildiriş,
+  mikrofon, batareya, digər tətbiqlərin üstündə göstər, Xiaomi arxa fon pəncərəsi, tam ekran sorğu,
+  fayllar, ekran paylaşımı sualı. Telefonda başqa heç nə dəyişmir.
+EN: ☰ → "Set up the phone automatically (USB)" grants every permission SamirBeam needs on the phone via ADB.
+
 SAMIRBEAM 6.7 — EXE VƏ SETUP GITHUB-DA ÖZÜ YIĞILIR (SamirBeam-windows reposu)
 ============================================================================
   Kompüterdə heç nə yığmaq lazım deyil — GitHub-ın Windows kompüteri hər şeyi edir:
