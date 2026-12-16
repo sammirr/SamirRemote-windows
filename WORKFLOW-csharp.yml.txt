@@ -31,7 +31,7 @@ jobs:
           }
           if (-not $ver) {
             $m = Select-String -Path $p.FullName -Pattern '<Version>([0-9.]+)</Version>'
-            $ver = if ($m) { $m.Matches[0].Groups[1].Value } else { '9.3' }
+            $ver = if ($m) { $m.Matches[0].Groups[1].Value } else { '9.9' }
           }
           "dir=$($p.DirectoryName)" >> $env:GITHUB_OUTPUT
           "ver=$ver" >> $env:GITHUB_OUTPUT

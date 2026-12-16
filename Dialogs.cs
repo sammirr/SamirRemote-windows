@@ -20,22 +20,46 @@ namespace SamirBeam
             try { return Fmt.ParseAddress(v); }
             catch (FormatException)
             {
-                MessageBox.Show(parent, L.T("Ünvan düzgün deyil.", "The address is invalid."), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Error(parent, L.T("Ünvan düzgün deyil.", "The address is invalid."));
                 return null;
             }
         }
 
+        /// <summary>The window a message box must belong to: an open modal dialog (e.g. Settings) if there is one,
+        /// otherwise the active window, otherwise the given one. A message box owned by a window that sits BEHIND
+        /// an open dialog stays invisible while every window of the app is disabled → the app looks frozen.</summary>
+        static IWin32Window Own(IWin32Window parent)
+        {
+            try
+            {
+                for (int i = Application.OpenForms.Count - 1; i >= 0; i--)
+                {
+                    var f = Application.OpenForms[i];
+                    if (f != null && !f.IsDisposed && f.Visible && f.Modal) return f;
+                }
+                var a = Form.ActiveForm;
+                if (a != null && !a.IsDisposed && a.Visible) return a;
+                if (parent is Form pf && (pf.IsDisposed || !pf.Visible)) return null;
+            }
+            catch { }
+            return parent;
+        }
+
+        static DialogResult Box(IWin32Window parent, string text, MessageBoxButtons b, MessageBoxIcon i)
+        {
+            var owner = Own(parent);
+            return owner != null ? MessageBox.Show(owner, text, AppInfo.Name, b, i)
+                                 : MessageBox.Show(text, AppInfo.Name, b, i, MessageBoxDefaultButton.Button1, MessageBoxOptions.DefaultDesktopOnly);
+        }
+
         public static bool YesNo(IWin32Window parent, string text) =>
-            MessageBox.Show(parent, text, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            Box(parent, text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
-        public static void Info(IWin32Window parent, string text) =>
-            MessageBox.Show(parent, text, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        public static void Info(IWin32Window parent, string text) => Box(parent, text, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-        public static void Warn(IWin32Window parent, string text) =>
-            MessageBox.Show(parent, text, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        public static void Warn(IWin32Window parent, string text) => Box(parent, text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
-        public static void Error(IWin32Window parent, string text) =>
-            MessageBox.Show(parent, text, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        public static void Error(IWin32Window parent, string text) => Box(parent, text, MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     sealed class TextDialog : DarkDialog
@@ -87,6 +111,7 @@ namespace SamirBeam
 
         public PasswordDialog(string target, string error) : base(AppInfo.Name)
         {
+            TopMost = true;                       // may open while the main window is hidden next to the clock
             var h = T.Label($"{target} — " + L.T("qoşulma", "connect"), 12, true);
             h.Margin = new Padding(0, 0, 0, T.D(6));
             Body.Controls.Add(h);
@@ -206,6 +231,7 @@ namespace SamirBeam
         {
             this.onResult = onResult;
             ShowInTaskbar = true;
+            TopMost = true;                       // must be seen even over a full-screen app
             Body.Padding = new Padding(T.D(24), T.D(16), T.D(24), T.D(16));
             Body.Controls.Add(T.Label(L.T("🔔  Qoşulma istəyi", "🔔  Connection request"), 13, true));
             var n = T.Label($"{name}  ({ip})", 11);

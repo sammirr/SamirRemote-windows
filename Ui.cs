@@ -383,7 +383,8 @@ namespace SamirBeam
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            TopMost = true;
+            // not topmost: a message box opened from it (or from the main window) must be able to come in front
+            TopMost = false;
             KeyPreview = true;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;

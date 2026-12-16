@@ -157,6 +157,7 @@ namespace SamirBeam
                 "no_pw" => L.T(phone ? "Qarşı telefonda hələ şifrə təyin edilməyib." : "Qarşı kompüterdə hələ şifrə təyin edilməyib.",
                                $"No password has been set on the other {devEn} yet."),
                 "blocked" => L.T("Çox səhv cəhd edildi. Bir neçə dəqiqə sonra yenidən yoxla.", "Too many wrong attempts. Try again in a few minutes."),
+                "locked" => L.T("Çox səhv cəhd edildi. 1 dəqiqə sonra yenidən yoxla.", "Too many wrong attempts. Try again in 1 minute."),
                 "tls_required" => L.T($"Qarşı {devAz} yalnız şifrəli (TLS) qoşulma qəbul edir. Proqramını yenilə.",
                                       $"The other {devEn} only accepts encrypted (TLS) connections. Update your app."),
                 "old_client" => L.T("Sənin SamirBeam-un köhnədir — öz proqramını yenilə.", "Your SamirBeam is outdated — update it."),
