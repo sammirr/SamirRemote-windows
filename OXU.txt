@@ -1,57 +1,59 @@
-SAMIRBEAM C# — YENİ C# MÜHƏRRİKİ (WINDOWS) — 1-ci MƏRHƏLƏ
+SAMIRBEAM C# — WINDOWS (C#-da yenidən yazılmış SamirBeam)
 =========================================================
 
 VERSİYA AVTOMATİKDİR: GitHub hər yığılmada özü artırır (8.1, 8.2, 8.3 ...). Əl ilə heç nə dəyişmək lazım deyil.
 
-8.1: Setup (quraşdırıcı) əlavə olundu: SamirBeam-CSharp-Setup-<versiya>.exe — Proqramlar qovluğuna qurur,
-     Start menyusu və masaüstü qısayolu, Windows Firewall icazəsi, istəsən Windows ilə başlama və Tailscale.
-     Python SamirBeam-dan ayrı proqramdır ("SamirBeam C#") — ikisi də qurulu qala bilər, amma eyni anda biri işləyir.
-
-NƏ VAR (bu versiyada)
-  • Bu kompüterə qoşulmaq: telefondan (APK) və başqa kompüterdən (SamirBeam 7.x) — eyni protokol v3.
-  • Ekran (yalnız dəyişən hissələr, avtomatik keyfiyyət), siçan, klaviatura, bir neçə monitor.
-  • Fayl göndərmə / qəbul etmə / qovluqlara baxmaq, mübadilə buferi (kopyala-yapışdır).
-  • Şifrəli bağlantı (TLS), şifrə + "İcazə ver" rejimləri, şifrə təxmininə qarşı qoruma.
-  • Tək SamirBeam.exe — Python, pip, quraşdırma LAZIM DEYİL.
-  • Ayarlar, şifrə və dil köhnə versiyadan avtomatik götürülür (%APPDATA%\SamirRemote).
-  • İlk dəfə açılanda İngilis dilindədir, Ayarlar → Dil ilə Azərbaycancaya keçmək olar.
-
-HƏLƏ YOXDUR (növbəti mərhələlər)
-  • Buradan başqa cihazı idarə etmək (viewer) — 2-ci mərhələ. Hələlik bunun üçün 7.x istifadə et.
-  • UAC "Yes/No" və kilid ekranını idarə etmək (SYSTEM xidməti) — 3-cü mərhələ.
+YENİ: görünüş və menyular Python versiyası (7.x) ilə eynidir
+  • Əsl SamirBeam loqosu (pəncərə, sol panel, saatın yanındakı ikon, Setup).
+  • Açılış animasiyası (hərflər düşür, işıq zolağı, telefon ⇄ kompüter səhnəsi) və "Kosmik qapı" səsləri.
+  • Sol panel: ⬛ ana səhifə, ⚙ Ayarlar, ☰ menyu, EN/AZ dil düyməsi.
+  • Ana səhifə: Paylaşım / Cihazlar / Ünvanın kartları, "Uzaqdan girişə icazə" AÇIQ/BAĞLI, şifrə düyməsi,
+    "Uzaq ünvan → Qoşul", "Cihazlarım" kartları (onlayn/oflayn, batareya, sağ klik menyusu, "Niyə oflayn?").
+  • BAŞQA KOMPÜTERİ VƏ TELEFONU İDARƏ ETMƏK (viewer): ekran, siçan, klaviatura (Alt, Tab, Win də gedir),
+    Keyfiyyət, Monitor, Fayllar (göndər / al / sürüklə-burax), Tam ekran (Ctrl+Shift+F12), Tapşırıq meneceri,
+    telefon düymələri (Geri, Ana ekran, Səs...), telefonun səsi, bağlantı qopanda avtomatik yenidən qoşulma
+    (qırmızı/yaşıl şüa animasiyası və səbəbi ilə).
+  • Ayarlar: ad, giriş qaydası, şifrə, port, gələn fayllar qovluğu, Windows ilə başla, saatın yanına gizlət,
+    ümumi buraxılış, Administrator rejimi (UAC uzaqdan görünür), səslər, animasiyalar, səs səviyyəsi.
+  • ☰ menyu: gələn fayllar qovluğu, kompüter / telefon əlavə et, telefonu USB ilə avtomatik qur,
+    komponentləri yoxla (Firewall, Tailscale), Haqqında, Çıxış.
 
 VACİB
   • Köhnə SamirBeam (Python, 7.x) açıqdırsa, bu proqram açılmayacaq — eyni anda yalnız biri işləyir.
-    Əvvəlcə köhnəni saatın yanındakı ikondan bağla.
+  • Ayarlar, şifrə, cihaz siyahısı və dil Python versiyası ilə ortaqdır (%APPDATA%\SamirRemote).
+  • Telefon videosu bu versiyada JPEG ilə gəlir (APK özü uyğunlaşır) — H.264 sonrakı versiyada.
 
 GITHUB-DA YIĞMAQ
-  1. Yeni repo yarat, adı: SamirBeam-CSharp (GitHub repo adında "#" işarəsinə icazə vermir).
-     Bu qovluqdakı bütün faylları yüklə.
-  2. Add file → Create new file → ad: .github/workflows/build.yml
-     İçinə WORKFLOW-csharp.yml.txt faylının mətnini yapışdır → Commit.
-  3. Actions-da yığılma özü başlayır (~5 dəq). Yığılmadan sonra avtomatik uyğunluq testi işləyir
-     (Python viewer-in protokolu ilə C# host yoxlanılır).
-  4. Releases → yalnız bir fayl: SamirBeam-CSharp-Setup-<versiya>.exe (quraşdırıcı).
-     (Fayl adında "#" olmur — GitHub onu dəyişir, ona görə "CSharp" yazılıb.)
+  1. Bu qovluqdakı bütün faylları repo-ya yüklə.
+  2. .github/workflows/main.yml — WORKFLOW-csharp.yml.txt faylının mətni.
+  3. Actions → yaşıl ✔ → Releases → SamirBeam-CSharp-Setup-<versiya>.exe.
 
 --------------------------------------------------------------------------------------------
-SAMIRBEAM C# — NEW C# ENGINE (WINDOWS) — PHASE 1
+SAMIRBEAM C# — WINDOWS (SamirBeam rewritten in C#)
 
 THE VERSION IS AUTOMATIC: GitHub raises it on every build (8.1, 8.2, 8.3 ...). Nothing to edit by hand.
 
-8.1: added the Setup (SamirBeam-CSharp-Setup-<versiya>.exe): installs to Program Files, Start menu and desktop
-     shortcuts, Windows Firewall rule, optional start with Windows and Tailscale. A separate program
-     from the Python SamirBeam ("SamirBeam C#") — both can stay installed, only one runs at a time.
+NEW: the look and menus are the same as the Python version (7.x)
+  • The real SamirBeam logo (window, side rail, tray icon, Setup).
+  • Opening animation (letters drop in, light sweep, phone ⇄ computer scene) and the "Cosmic gate" sounds.
+  • Left rail: ⬛ home, ⚙ Settings, ☰ menu, EN/AZ language button.
+  • Home: Sharing / Devices / Your address tiles, "Allow remote access" ON/OFF, password button,
+    "Remote address → Connect", "My devices" cards (online/offline, battery, right-click menu, "Why offline?").
+  • CONTROLLING ANOTHER COMPUTER OR PHONE (viewer): screen, mouse, keyboard (Alt, Tab, Win are sent too),
+    Quality, Monitor, Files (send / get / drag & drop), Full screen (Ctrl+Shift+F12), Task Manager,
+    phone buttons (Back, Home, Volume...), the phone's sound, automatic reconnect when the connection drops
+    (red/green beam animation with the reason).
+  • Settings: name, access mode, password, port, incoming files folder, start with Windows, hide next to the clock,
+    shared clipboard, Administrator mode (UAC visible remotely), sounds, animations, volume.
+  • ☰ menu: incoming files folder, add computer / phone, set up the phone over USB,
+    check components (Firewall, Tailscale), About, Exit.
 
-IN THIS VERSION
-  • Connecting TO this computer from a phone (APK) or another computer (SamirBeam 7.x) — same protocol v3.
-  • Screen (changed regions only, automatic quality), mouse, keyboard, multiple monitors.
-  • File send / receive / browse, shared clipboard.
-  • Encrypted connections (TLS), password and "Allow" modes, protection against password guessing.
-  • A single SamirBeam.exe — NO Python, pip or installation needed.
-  • Settings, password and language are taken over from the old version automatically.
-  • Opens in English the first time; switch to Azerbaijani under Settings → Language.
+IMPORTANT
+  • If the old SamirBeam (Python, 7.x) is open, this program won't open — only one runs at a time.
+  • Settings, password, device list and language are shared with the Python version (%APPDATA%\SamirRemote).
+  • Phone video comes as JPEG in this version (the APK adapts by itself) — H.264 in a later version.
 
-NOT YET (next phases)
-  • Controlling another device from here (viewer) — phase 2. Use 7.x for that for now.
-  • UAC "Yes/No" and lock screen control (SYSTEM service) — phase 3.
+BUILDING ON GITHUB
+  1. Upload every file of this folder to the repo.
+  2. .github/workflows/main.yml — the text of WORKFLOW-csharp.yml.txt.
+  3. Actions → green ✔ → Releases → SamirBeam-CSharp-Setup-<version>.exe.

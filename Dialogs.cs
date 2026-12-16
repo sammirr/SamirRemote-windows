@@ -1,0 +1,835 @@
+// Dialog windows — the same set and texts as ui_dialogs.py: text / address input, connection password,
+// set password, "Allow / Deny", the red "someone is controlling" strip, toasts, Settings, Android phone, USB setup.
+namespace SamirBeam
+{
+    static class Ask
+    {
+        /// <summary>One-line text input. null = cancelled.</summary>
+        public static string Text(Form parent, string title, string prompt, string initial = "", bool password = false)
+        {
+            using var w = new TextDialog(title, prompt, initial, password);
+            T.Center(w, parent);
+            return w.ShowDialog(parent) == DialogResult.OK ? w.Value : null;
+        }
+
+        /// <summary>Address (IP or IP:port). null = cancelled or invalid (an error was shown).</summary>
+        public static (string Host, int Port)? Address(Form parent, string title, string initial = "")
+        {
+            var v = Text(parent, title, L.T("Ünvan (IP və ya IP:port):", "Address (IP or IP:port):"), initial);
+            if (v == null) return null;
+            try { return Fmt.ParseAddress(v); }
+            catch (FormatException)
+            {
+                MessageBox.Show(parent, L.T("Ünvan düzgün deyil.", "The address is invalid."), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return null;
+            }
+        }
+
+        public static bool YesNo(IWin32Window parent, string text) =>
+            MessageBox.Show(parent, text, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+
+        public static void Info(IWin32Window parent, string text) =>
+            MessageBox.Show(parent, text, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+        public static void Warn(IWin32Window parent, string text) =>
+            MessageBox.Show(parent, text, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+        public static void Error(IWin32Window parent, string text) =>
+            MessageBox.Show(parent, text, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
+    sealed class TextDialog : DarkDialog
+    {
+        readonly TextBox e;
+        public string Value;
+
+        public TextDialog(string title, string prompt, string initial, bool password) : base(title)
+        {
+            var lbl = T.Label(prompt);
+            lbl.Margin = new Padding(0, 0, 0, T.D(10));
+            Body.Controls.Add(lbl);
+            e = T.Entry(32, password);
+            e.Text = initial ?? "";
+            Body.Controls.Add(e);
+            var row = ButtonRow(T.Button(L.T("Yadda saxla", "Save"), Ok), T.Button(L.T("Ləğv et", "Cancel"), Close, "dark"));
+            Body.Controls.Add(row);
+            StretchRow(row);
+            e.KeyDown += (s, ev) =>
+            {
+                if (ev.KeyCode == Keys.Enter)
+                {
+                    ev.SuppressKeyPress = true;
+                    Ok();
+                }
+            };
+            Shown += (s, ev) =>
+            {
+                e.Focus();
+                e.SelectAll();
+            };
+        }
+
+        void Ok()
+        {
+            Value = e.Text;
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+    }
+
+    /// <summary>Password of the remote computer (with "Remember password").</summary>
+    sealed class PasswordDialog : DarkDialog
+    {
+        readonly TextBox e;
+        readonly CheckBox remember;
+        public string Password;
+        public bool Remember;
+
+        public PasswordDialog(string target, string error) : base(AppInfo.Name)
+        {
+            var h = T.Label($"{target} — " + L.T("qoşulma", "connect"), 12, true);
+            h.Margin = new Padding(0, 0, 0, T.D(6));
+            Body.Controls.Add(h);
+            if (!string.IsNullOrEmpty(error)) Body.Controls.Add(T.Label(error, 10, false, T.Accent));
+            var l = T.Label(L.T("Qarşı kompüterin şifrəsi:", "Password of the other computer:"), 9, false, T.Muted);
+            l.Margin = new Padding(0, T.D(6), 0, T.D(2));
+            Body.Controls.Add(l);
+            e = T.Entry(30, true, 12);
+            e.Margin = new Padding(0, 0, 0, T.D(8));
+            Body.Controls.Add(e);
+            remember = T.Check(L.T("Şifrəni yadda saxla", "Remember password"), false);
+            Body.Controls.Add(remember);
+            var row = ButtonRow(T.Button(L.T("Qoşul", "Connect"), Ok), T.Button(L.T("Ləğv et", "Cancel"), Close, "dark"));
+            Body.Controls.Add(row);
+            StretchRow(row);
+            e.KeyDown += (s, ev) =>
+            {
+                if (ev.KeyCode == Keys.Enter)
+                {
+                    ev.SuppressKeyPress = true;
+                    Ok();
+                }
+            };
+            Shown += (s, ev) => e.Focus();
+        }
+
+        void Ok()
+        {
+            if (e.Text.Length == 0) return;
+            Password = e.Text;
+            Remember = remember.Checked;
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+    }
+
+    /// <summary>Set the password for connecting to this computer (at least 8 characters, typed twice).</summary>
+    sealed class SetPasswordDialog : DarkDialog
+    {
+        readonly TextBox e1, e2;
+        readonly Label err;
+        public string Value;
+
+        public static string Run(Form parent)
+        {
+            using var d = new SetPasswordDialog();
+            T.Center(d, parent);
+            return d.ShowDialog(parent) == DialogResult.OK ? d.Value : null;
+        }
+
+        SetPasswordDialog() : base(L.T("Şifrə təyin et", "Set password"))
+        {
+            Body.Controls.Add(T.Label(L.T("Bu kompüterə qoşulmaq üçün şifrə", "Password for connecting to this computer"), 12, true));
+            var hint = T.Label(L.T("Ən az 8 simvol. Bu şifrəni yalnız özün bil.", "At least 8 characters. Keep this password to yourself."), 9, false, T.Muted);
+            hint.Margin = new Padding(0, T.D(4), 0, 0);
+            Body.Controls.Add(hint);
+            var l1 = T.Label(L.T("Yeni şifrə:", "New password:"), 9, false, T.Muted);
+            l1.Margin = new Padding(0, T.D(10), 0, 0);
+            Body.Controls.Add(l1);
+            e1 = T.Entry(30, true);
+            Body.Controls.Add(e1);
+            var l2 = T.Label(L.T("Təkrar:", "Repeat:"), 9, false, T.Muted);
+            l2.Margin = new Padding(0, T.D(8), 0, 0);
+            Body.Controls.Add(l2);
+            e2 = T.Entry(30, true);
+            Body.Controls.Add(e2);
+            err = T.Label("", 9, false, T.Accent);
+            err.Margin = new Padding(0, T.D(6), 0, 0);
+            Body.Controls.Add(err);
+            var row = ButtonRow(T.Button(L.T("Yadda saxla", "Save"), Ok), T.Button(L.T("Ləğv et", "Cancel"), Close, "dark"));
+            Body.Controls.Add(row);
+            StretchRow(row);
+            e1.KeyDown += (s, ev) =>
+            {
+                if (ev.KeyCode == Keys.Enter)
+                {
+                    ev.SuppressKeyPress = true;
+                    e2.Focus();
+                }
+            };
+            e2.KeyDown += (s, ev) =>
+            {
+                if (ev.KeyCode == Keys.Enter)
+                {
+                    ev.SuppressKeyPress = true;
+                    Ok();
+                }
+            };
+            Shown += (s, ev) => e1.Focus();
+        }
+
+        void Ok()
+        {
+            if (e1.Text.Length < 8) err.Text = L.T("Şifrə ən az 8 simvol olmalıdır.", "The password must be at least 8 characters.");
+            else if (e1.Text != e2.Text) err.Text = L.T("Şifrələr eyni deyil.", "The passwords don't match.");
+            else
+            {
+                Value = e1.Text;
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+        }
+    }
+
+    /// <summary>"Allow / Deny" for an incoming connection (denied after 30 s).</summary>
+    sealed class ApprovalDialog : DarkDialog
+    {
+        public const int Timeout = 30;
+        readonly Action<bool> onResult;
+        readonly Label timer;
+        readonly System.Windows.Forms.Timer tick;
+        int left = Timeout;
+        bool done;
+
+        public ApprovalDialog(string name, string ip, Action<bool> onResult)
+            : base($"{AppInfo.Name} — " + L.T("qoşulma istəyi", "connection request"))
+        {
+            this.onResult = onResult;
+            ShowInTaskbar = true;
+            Body.Padding = new Padding(T.D(24), T.D(16), T.D(24), T.D(16));
+            Body.Controls.Add(T.Label(L.T("🔔  Qoşulma istəyi", "🔔  Connection request"), 13, true));
+            var n = T.Label($"{name}  ({ip})", 11);
+            n.Margin = new Padding(0, T.D(6), 0, 0);
+            Body.Controls.Add(n);
+            var m = T.Label(L.T("bu kompüteri uzaqdan idarə etmək istəyir.", "wants to control this computer remotely."), 10, false, T.Muted);
+            m.Margin = new Padding(0, T.D(2), 0, 0);
+            Body.Controls.Add(m);
+            timer = T.Label("", 9, false, T.Muted);
+            timer.Margin = new Padding(0, T.D(8), 0, 0);
+            Body.Controls.Add(timer);
+            var row = ButtonRow(T.Button(L.T("İcazə ver", "Allow"), () => Finish(true), "green"),
+                                T.Button(L.T("Rədd et", "Deny"), () => Finish(false)));
+            Body.Controls.Add(row);
+            StretchRow(row);
+            tick = new System.Windows.Forms.Timer { Interval = 1000 };
+            tick.Tick += (s, e) => Tick();
+            FormClosing += (s, e) => Finish(false);
+            Shown += (s, e) =>
+            {
+                Activate();
+                try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
+                Tick();
+                tick.Start();
+            };
+        }
+
+        void Tick()
+        {
+            if (done) return;
+            if (left <= 0)
+            {
+                Finish(false);
+                return;
+            }
+            timer.Text = L.T($"{left} saniyə ərzində cavab verilməsə, rədd ediləcək.", $"Will be denied if not answered within {left} seconds.");
+            left--;
+        }
+
+        void Finish(bool ok)
+        {
+            if (done) return;
+            done = true;
+            tick.Stop();
+            try { onResult(ok); } catch { }
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    try { Close(); Dispose(); } catch { }
+                }));
+            }
+            catch { }
+        }
+    }
+
+    /// <summary>The strip at the top of the screen while someone controls this computer (slides in).</summary>
+    sealed class ActiveBanner : Form
+    {
+        readonly System.Windows.Forms.Timer keepTop, slide;
+        int step;
+        readonly int targetY, hgt;
+
+        protected override bool ShowWithoutActivation => true;
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x00000008 | 0x00000080;     // WS_EX_TOPMOST | WS_EX_TOOLWINDOW (not in Alt+Tab)
+                return cp;
+            }
+        }
+
+        public ActiveBanner(string name, Action onKick, bool animate)
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = T.Accent;
+            Opacity = 0.95;
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            var row = T.Row(T.Accent);
+            row.Padding = new Padding(T.D(2));
+            var lbl = new Label
+            {
+                Text = $"●  {name} " + L.T("bu kompüteri uzaqdan idarə edir", "is controlling this computer"),
+                AutoSize = true, Font = T.F(10, true), ForeColor = T.AccentDark, BackColor = T.Accent,
+                Padding = new Padding(T.D(12), T.D(6), T.D(12), T.D(6)), UseMnemonic = false,
+            };
+            row.Controls.Add(lbl);
+            var kick = T.Button(L.T("Bağlantını kəs", "Disconnect"), onKick, "red", 9, true, 10, 4);
+            kick.Margin = new Padding(T.D(4), T.D(4), T.D(6), T.D(4));
+            row.Controls.Add(kick);
+            Controls.Add(row);
+            var size = row.GetPreferredSize(Size.Empty);
+            ClientSize = size;
+            var wa = System.Windows.Forms.Screen.PrimaryScreen.Bounds;
+            int x = wa.X + (wa.Width - size.Width) / 2;
+            hgt = size.Height;
+            targetY = wa.Y;
+            Location = new Point(x, animate && Fx.AnimOn ? targetY - hgt : targetY);
+            slide = new System.Windows.Forms.Timer { Interval = 16 };
+            slide.Tick += (s, e) =>
+            {
+                step++;
+                double k = Math.Min(1.0, step / 14.0);
+                double ev = 1 - Math.Pow(1 - k, 3);
+                Top = (int)(targetY - hgt + hgt * ev);
+                if (k >= 1.0) slide.Stop();
+            };
+            keepTop = new System.Windows.Forms.Timer { Interval = 3000 };
+            keepTop.Tick += (s, e) =>
+            {
+                try { TopMost = false; TopMost = true; } catch { }
+            };
+            Shown += (s, e) =>
+            {
+                if (animate && Fx.AnimOn) slide.Start();
+                keepTop.Start();
+            };
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                slide.Dispose();
+                keepTop.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>Small notification in the bottom-right corner (stacks upwards).</summary>
+    sealed class Toast : Form
+    {
+        static readonly List<Toast> Active = new List<Toast>();
+        readonly System.Windows.Forms.Timer life;
+
+        protected override bool ShowWithoutActivation => true;
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x00000008 | 0x00000080;
+                return cp;
+            }
+        }
+
+        public Toast(string title, string text, string actionText = null, Action action = null, int seconds = 7)
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = T.Border;
+            Padding = new Padding(1);
+            var body = T.Stack(T.Panel, new Padding(T.D(14), T.D(8), T.D(14), T.D(10)));
+            body.Dock = DockStyle.Fill;
+            body.Controls.Add(T.Label(title, 10, true));
+            var t = T.Label(text, 9, false, T.Muted);
+            t.MaximumSize = new Size(T.D(320), 0);
+            t.Margin = new Padding(0, T.D(4), 0, 0);
+            body.Controls.Add(t);
+            var row = T.Row(T.Panel);
+            row.Margin = new Padding(0, T.D(10), 0, 0);
+            if (action != null)
+            {
+                var a = T.Button(actionText, () =>
+                {
+                    try { action(); } catch { }
+                    Close();
+                }, "accent", 9, true, 10, 4);
+                a.Margin = new Padding(0, 0, T.D(8), 0);
+                row.Controls.Add(a);
+            }
+            row.Controls.Add(T.Button(L.T("Bağla", "Close"), Close, "dark", 9, false, 10, 4));
+            body.Controls.Add(row);
+            Controls.Add(body);
+            var pref = body.GetPreferredSize(Size.Empty);
+            ClientSize = new Size(Math.Max(pref.Width, T.D(260)) + 2, pref.Height + 2);
+            life = new System.Windows.Forms.Timer { Interval = seconds * 1000 };
+            life.Tick += (s, e) => Close();
+            Active.Add(this);
+            Place();
+            life.Start();
+            FormClosed += (s, e) =>
+            {
+                Active.Remove(this);
+                life.Stop();
+                Place();
+            };
+        }
+
+        static void Place()
+        {
+            var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+            int y = wa.Bottom - T.D(12);
+            for (int i = Active.Count - 1; i >= 0; i--)
+            {
+                var t = Active[i];
+                if (t.IsDisposed) continue;
+                y -= t.Height + T.D(10);
+                t.Location = new Point(wa.Right - t.Width - T.D(20), y);
+            }
+        }
+
+        /// <summary>Shows a toast (on the UI thread).</summary>
+        public static void Pop(string title, string text, string actionText = null, Action action = null, int seconds = 7)
+        {
+            try { new Toast(title, text, actionText, action, seconds).Show(); }
+            catch (Exception ex) { Log.Error("toast: " + ex.Message); }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) life.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    // ---------------------------------------------------------------- settings
+    sealed class SettingsDialog : DarkDialog
+    {
+        readonly MainForm app;
+        readonly TextBox name, port, inbox;
+        readonly List<(string Key, RadioButton Rb)> modes = new List<(string, RadioButton)>();
+        readonly Label pwState;
+        readonly CheckBox autostart, tray, clip, admin, fxSounds, fxAnim;
+        readonly TrackBar vol;
+        readonly Label volLbl;
+        readonly bool adminWas;
+
+        public SettingsDialog(MainForm app) : base($"{AppInfo.Name} — " + L.T("Ayarlar", "Settings"))
+        {
+            this.app = app;
+            var s = app.Settings;
+            Body.Controls.Add(T.Label(L.T("Ayarlar", "Settings"), 14, true));
+
+            Body.Controls.Add(Sub(L.T("Bu kompüterin adı (qarşı tərəfdə görünür):", "This computer's name (shown on the other side):"), 12));
+            name = T.Entry(34);
+            name.Text = s.Str("name", "");
+            Body.Controls.Add(name);
+
+            Body.Controls.Add(Sub(L.T("Uzaqdan giriş qaydası:", "Remote access mode:"), 12));
+            foreach (var key in Fmt.Modes)
+            {
+                var rb = T.Radio(Fmt.ModeText(key), s.Mode == key);
+                modes.Add((key, rb));
+                Body.Controls.Add(rb);
+            }
+
+            var pwRow = T.Row(T.Panel);
+            pwRow.Margin = new Padding(0, T.D(8), 0, 0);
+            pwState = T.Label("", 9);
+            pwState.Margin = new Padding(0, T.D(4), T.D(16), 0);
+            pwRow.Controls.Add(pwState);
+            pwRow.Controls.Add(T.Button(L.T("Şifrəni dəyiş", "Change password"), ChangePw, "dark", 9, true, 10, 3));
+            Body.Controls.Add(pwRow);
+            RefreshPw();
+
+            Body.Controls.Add(Sub("Port:", 12));
+            port = T.Entry(8);
+            port.Text = s.Port.ToString();
+            Body.Controls.Add(port);
+
+            Body.Controls.Add(Sub(L.T("Gələn fayllar qovluğu:", "Incoming files folder:"), 12));
+            var inRow = T.Row(T.Panel);
+            inbox = T.Entry(34, false, 9);
+            inbox.Text = s.Inbox;
+            inRow.Controls.Add(inbox);
+            var pick = T.Button(L.T("Seç…", "Choose…"), PickInbox, "dark", 9, false, 8, 3);
+            pick.Margin = new Padding(T.D(6), 0, 0, 0);
+            inRow.Controls.Add(pick);
+            Body.Controls.Add(inRow);
+
+            var box = T.Stack(T.Panel, new Padding(0));
+            box.Margin = new Padding(0, T.D(12), 0, 0);
+            autostart = T.Check(L.T("Windows açılanda avtomatik başla (gizli, saatın yanında)", "Start automatically with Windows (hidden, next to the clock)"),
+                                Autostart.Get());
+            tray = T.Check(L.T("Pəncərəni bağlayanda saatın yanına gizlət", "Hide next to the clock when the window is closed"), s.TrayOnClose);
+            clip = T.Check(L.T("Ümumi buraxılış (Ctrl+C / Ctrl+V) kompüterlər arasında", "Shared clipboard (Ctrl+C / Ctrl+V) between computers"), s.Clipboard);
+            adminWas = app.AdminModeEnabled();
+            admin = T.Check(L.T("Administrator rejimi (Task Manager və admin pəncərələri uzaqdan idarə olunsun)",
+                                "Administrator mode (control Task Manager and admin windows remotely)"), adminWas);
+            admin.Margin = new Padding(0, T.D(6), 0, 0);
+            box.Controls.Add(autostart);
+            box.Controls.Add(tray);
+            box.Controls.Add(clip);
+            box.Controls.Add(admin);
+            box.Controls.Add(T.Label(L.T("   Windows açılanda da admin kimi başlayır. UAC bir dəfə soruşur.\n   UAC \"Bəli/Xeyr\" pəncərəsi də uzaqdan görünür.",
+                                         "   Also starts as admin with Windows. UAC asks once.\n   The UAC \"Yes/No\" prompt also becomes visible remotely."),
+                                     8, false, T.Muted));
+            fxSounds = T.Check(L.T("Səslər — \"Kosmik qapı\" (açılış, qoşuldu, qopdu, kimsə bu kompüterə qoşuldu)",
+                                   "Sounds — \"Space door\" (start, connected, lost, someone connected to this computer)"), s.Bool("fx_sounds", true));
+            fxSounds.Margin = new Padding(0, T.D(6), 0, 0);
+            fxAnim = T.Check(L.T("Animasiyalar (şüa)", "Animations (beam)"), s.Bool("fx_anim", true));
+            box.Controls.Add(fxSounds);
+            box.Controls.Add(fxAnim);
+            var vrow = T.Row(T.Panel);
+            var vl = T.Label(L.T("   Səs səviyyəsi", "   Volume"), 9, false, T.Muted);
+            vl.Margin = new Padding(0, T.D(8), T.D(8), 0);
+            vrow.Controls.Add(vl);
+            vol = new TrackBar
+            {
+                Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 5, LargeChange = 10,
+                Value = Math.Max(0, Math.Min(100, s.Int("fx_volume", 70))), Width = T.D(180), BackColor = T.Panel,
+                TickStyle = TickStyle.None,
+            };
+            vrow.Controls.Add(vol);
+            volLbl = T.Label(vol.Value.ToString(), 9, false, T.Text);
+            volLbl.Margin = new Padding(T.D(6), T.D(8), 0, 0);
+            vrow.Controls.Add(volLbl);
+            vol.ValueChanged += (o, e) => volLbl.Text = vol.Value.ToString();
+            vol.MouseUp += (o, e) => TestSound();
+            vol.KeyUp += (o, e) => TestSound();
+            box.Controls.Add(vrow);
+            Body.Controls.Add(box);
+
+            var row = ButtonRow(T.Button(L.T("Yadda saxla", "Save"), Save), T.Button(L.T("Ləğv et", "Cancel"), Close, "dark"));
+            Body.Controls.Add(row);
+            StretchRow(row);
+        }
+
+        static Label Sub(string text, int top)
+        {
+            var l = T.Label(text, 9, false, T.Muted);
+            l.Margin = new Padding(0, T.D(top), 0, T.D(2));
+            return l;
+        }
+
+        void TestSound()
+        {
+            if (!fxSounds.Checked) return;
+            app.Settings.Set("fx_volume", vol.Value);
+            Fx.Play(Fx.CONNECTED, true);
+        }
+
+        void RefreshPw()
+        {
+            if (app.Settings.HasPassword)
+            {
+                pwState.Text = L.T("🔒 Şifrə təyin edilib", "🔒 Password is set");
+                pwState.ForeColor = T.Green;
+            }
+            else
+            {
+                pwState.Text = L.T("⚠ Şifrə hələ təyin edilməyib", "⚠ No password set yet");
+                pwState.ForeColor = T.Orange;
+            }
+        }
+
+        void ChangePw()
+        {
+            var pw = SetPasswordDialog.Run(this);
+            if (pw != null)
+            {
+                app.Settings.SetPassword(pw);
+                RefreshPw();
+                app.UpdateHostPanel();
+            }
+        }
+
+        void PickInbox()
+        {
+            using var d = new FolderBrowserDialog { SelectedPath = inbox.Text, UseDescriptionForTitle = true,
+                                                    Description = L.T("Gələn fayllar qovluğu", "Incoming files folder") };
+            if (d.ShowDialog(this) == DialogResult.OK) inbox.Text = d.SelectedPath;
+        }
+
+        void Save()
+        {
+            if (!int.TryParse(port.Text.Trim(), out int p) || p <= 0 || p >= 65536)
+            {
+                Ask.Error(this, L.T("Port 1–65535 arası rəqəm olmalıdır.", "The port must be a number between 1 and 65535."));
+                return;
+            }
+            var mode = modes.FirstOrDefault(m => m.Rb.Checked).Key ?? AppInfo.ModePassword;
+            if (mode != AppInfo.ModeAsk && !app.Settings.HasPassword)
+            {
+                if (!Ask.YesNo(this, L.T("Bu rejim üçün şifrə lazımdır, amma hələ təyin edilməyib.\nİndi təyin etmək istəyirsən?",
+                                         "This mode needs a password, but none is set yet.\nSet one now?")))
+                    return;
+                ChangePw();
+                if (!app.Settings.HasPassword) return;
+            }
+            var ib = inbox.Text.Trim();
+            try
+            {
+                if (ib.Length > 0) ib = Path.GetFullPath(ib);
+            }
+            catch { }
+            if (ib.Length > 0 && string.Equals(ib.TrimEnd('\\'), Settings.DefaultInbox.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) ib = "";
+            app.ApplySettings(name.Text.Trim(), mode, p, ib, tray.Checked, clip.Checked, autostart.Checked);
+            app.Settings.Set("fx_sounds", fxSounds.Checked);
+            app.Settings.Set("fx_anim", fxAnim.Checked);
+            app.Settings.Set("fx_volume", vol.Value);
+            bool wantAdmin = admin.Checked;
+            Close();
+            if (wantAdmin != adminWas) app.SetAdminMode(wantAdmin);
+        }
+    }
+
+    // ---------------------------------------------------------------- Android phone (adb + scrcpy)
+    sealed class PhoneDialog : DarkDialog
+    {
+        const string HelpAz =
+            "1) Telefona Tailscale qur və kompüterdəki eyni hesabla gir.\n" +
+            "2) Ayarlar → Telefon haqqında → \"Build number\"a 7 dəfə bas (Developer options açılır).\n" +
+            "3) Developer options → Wireless debugging-i aç.\n" +
+            "4) İlk dəfə: \"Pair device with pairing code\" bas, aşağıda IP, pair portu və 6 rəqəmli\n" +
+            "    kodu yazıb \"Cütləşdir\" bas.\n" +
+            "5) Qoşulma portu: Wireless debugging ekranında IP-nin yanında yazılan port.\n" +
+            "IP olaraq telefonun Tailscale IP-sini (100.x.x.x) yaz.";
+        const string HelpEn =
+            "1) Install Tailscale on the phone and sign in with the same account as the computer.\n" +
+            "2) Settings → About phone → tap \"Build number\" 7 times (Developer options appear).\n" +
+            "3) Developer options → turn on Wireless debugging.\n" +
+            "4) First time: tap \"Pair device with pairing code\", enter the IP, pair port and 6-digit\n" +
+            "    code below and press \"Pair\".\n" +
+            "5) Connect port: the port shown next to the IP on the Wireless debugging screen.\n" +
+            "For the IP enter the phone's Tailscale IP (100.x.x.x).";
+
+        readonly MainForm app;
+        readonly Device item;
+        readonly TextBox name, ip, port, pairPort, code;
+        readonly CheckBox audio;
+        readonly Label status;
+
+        public PhoneDialog(MainForm app, Device item = null) : base(L.T("Android telefon", "Android phone"))
+        {
+            this.app = app;
+            this.item = item;
+            TopMost = false;
+            Body.Controls.Add(T.Label(L.T("📱  Android telefon", "📱  Android phone") +
+                                      (item != null ? L.T(" — dəyiş", " — edit") : L.T(" əlavə et", " — add")), 13, true));
+            var help = new Label
+            {
+                Text = L.T(HelpAz, HelpEn), AutoSize = true, BackColor = T.Card, ForeColor = T.Muted, Font = T.F(9),
+                Padding = new Padding(T.D(12), T.D(10), T.D(12), T.D(10)), Margin = new Padding(0, T.D(10), 0, 0), UseMnemonic = false,
+            };
+            Body.Controls.Add(help);
+
+            var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, BackColor = T.Panel, Margin = new Padding(0, T.D(12), 0, 0) };
+            name = T.Entry(22);
+            ip = T.Entry(22);
+            port = T.Entry(8);
+            AddRow(grid, L.T("Ad:", "Name:"), name);
+            AddRow(grid, L.T("Telefonun IP-si:", "Phone IP:"), ip);
+            AddRow(grid, L.T("Qoşulma portu:", "Connect port:"), port);
+            Body.Controls.Add(grid);
+            audio = T.Check(L.T("Telefonun səsi də gəlsin (daha çox internet)", "Also bring the phone's sound (uses more data)"), item?.Audio ?? false);
+            Body.Controls.Add(audio);
+            if (item != null)
+            {
+                name.Text = item.Name;
+                ip.Text = item.Host;
+                port.Text = item.Port.ToString();
+            }
+
+            var pair = T.Stack(T.Card, new Padding(T.D(10), T.D(8), T.D(10), T.D(8)));
+            pair.Margin = new Padding(0, T.D(12), 0, 0);
+            pair.Controls.Add(T.Label(L.T("Cütləşdirmə (yalnız ilk dəfə):", "Pairing (first time only):"), 9, true, null, T.Card));
+            var prow = T.Row(T.Card);
+            prow.Margin = new Padding(0, T.D(4), 0, 0);
+            var l1 = T.Label(L.T("Pair portu:", "Pair port:"), 9, false, T.Muted, T.Card);
+            l1.Margin = new Padding(0, T.D(4), T.D(4), 0);
+            prow.Controls.Add(l1);
+            pairPort = T.Entry(7);
+            prow.Controls.Add(pairPort);
+            var l2 = T.Label(L.T("Kod:", "Code:"), 9, false, T.Muted, T.Card);
+            l2.Margin = new Padding(T.D(10), T.D(4), T.D(4), 0);
+            prow.Controls.Add(l2);
+            code = T.Entry(8);
+            prow.Controls.Add(code);
+            var pb = T.Button(L.T("Cütləşdir", "Pair"), DoPair, "dark", 9, true, 10, 3);
+            pb.Margin = new Padding(T.D(10), 0, 0, 0);
+            prow.Controls.Add(pb);
+            pair.Controls.Add(prow);
+            Body.Controls.Add(pair);
+
+            status = T.Label("", 9, false, T.Muted);
+            status.MaximumSize = new Size(T.D(520), 0);
+            status.Margin = new Padding(0, T.D(8), 0, 0);
+            Body.Controls.Add(status);
+            var row = ButtonRow(T.Button(L.T("Yadda saxla", "Save"), Save), T.Button(L.T("Ləğv et", "Cancel"), Close, "dark"));
+            Body.Controls.Add(row);
+            StretchRow(row);
+            Shown += (s, e) => name.Focus();
+        }
+
+        static void AddRow(TableLayoutPanel g, string label, Control c)
+        {
+            var l = T.Label(label, 9, false, T.Muted);
+            l.Margin = new Padding(0, T.D(6), T.D(10), 0);
+            c.Margin = new Padding(0, T.D(3), 0, T.D(3));
+            g.Controls.Add(l);
+            g.Controls.Add(c);
+        }
+
+        void SetStatus(string text, Color color)
+        {
+            if (IsDisposed) return;
+            status.Text = text;
+            status.ForeColor = color;
+        }
+
+        void DoPair()
+        {
+            var ipv = ip.Text.Trim();
+            if (ipv.Length == 0)
+            {
+                SetStatus(L.T("Telefonun IP-sini yaz.", "Enter the phone's IP."), T.Accent);
+                return;
+            }
+            if (!int.TryParse(pairPort.Text.Trim(), out int pp))
+            {
+                SetStatus(L.T("Pair portu rəqəm olmalıdır.", "The pair port must be a number."), T.Accent);
+                return;
+            }
+            var c = code.Text.Trim();
+            if (c.Length == 0)
+            {
+                SetStatus(L.T("6 rəqəmli kodu yaz.", "Enter the 6-digit code."), T.Accent);
+                return;
+            }
+            SetStatus(L.T("Cütləşdirilir…", "Pairing…"), T.Text);
+            app.PhonePair(ipv, pp, c, (ok, text) =>
+                SetStatus(ok ? L.T("✔ Cütləşdirildi. İndi qoşulma portunu yazıb yadda saxla.", "✔ Paired. Now enter the connect port and save.")
+                             : L.T("Alınmadı: ", "Failed: ") + text, ok ? T.Green : T.Accent));
+        }
+
+        void Save()
+        {
+            var ipv = ip.Text.Trim();
+            if (ipv.Length == 0)
+            {
+                SetStatus(L.T("Telefonun IP-sini yaz.", "Enter the phone's IP."), T.Accent);
+                return;
+            }
+            if (!int.TryParse(port.Text.Trim(), out int p) || p <= 0 || p >= 65536)
+            {
+                SetStatus(L.T("Qoşulma portu rəqəm olmalıdır.", "The connect port must be a number."), T.Accent);
+                return;
+            }
+            var n = name.Text.Trim();
+            if (n.Length == 0) n = L.T("Telefon", "Phone");
+            if (item != null)
+                app.Store.Update(item.Id, new System.Text.Json.Nodes.JsonObject { ["name"] = n, ["host"] = ipv, ["port"] = p, ["audio"] = audio.Checked });
+            else
+                app.Store.Add("phone", ipv, p, n, new System.Text.Json.Nodes.JsonObject { ["audio"] = audio.Checked });
+            app.RefreshCards();
+            Close();
+        }
+    }
+
+    /// <summary>"Set up the phone automatically (USB)" — gives the SamirBeam phone app all its permissions over adb.</summary>
+    sealed class AdbDialog : DarkDialog
+    {
+        readonly TextBox box;
+        readonly FlatButton start;
+        bool running;
+
+        public AdbDialog() : base(L.T("Telefonu avtomatik qur (USB)", "Set up the phone automatically (USB)"))
+        {
+            TopMost = false;
+            var l = T.Label(L.T("Telefonu kabel ilə qoş. Telefonda bir dəfə “USB sazlama” açıq olmalıdır.\n" +
+                                "SamirBeam lazım olan bütün icazələri özü verəcək — Əlçatanlıq da daxil.",
+                                "Connect the phone with a cable. “USB debugging” must be on once on the phone.\n" +
+                                "SamirBeam will give itself every permission it needs — Accessibility included."));
+            l.Margin = new Padding(0, 0, 0, T.D(10));
+            Body.Controls.Add(l);
+            box = new TextBox
+            {
+                Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = T.Card, ForeColor = T.Text,
+                BorderStyle = BorderStyle.None, Font = T.F(10), Width = T.D(560), Height = T.D(300),
+            };
+            Body.Controls.Add(box);
+            start = T.Button(L.T("Başla", "Start"), Start);
+            var row = ButtonRow(start, T.Button(L.T("Bağla", "Close"), Close, "dark"));
+            Body.Controls.Add(row);
+            StretchRow(row);
+        }
+
+        void LogLine(string text)
+        {
+            try
+            {
+                if (IsDisposed) return;
+                BeginInvoke(new Action(() =>
+                {
+                    if (IsDisposed) return;
+                    box.AppendText(text + Environment.NewLine);
+                }));
+            }
+            catch { }
+        }
+
+        void Start()
+        {
+            if (running) return;
+            running = true;
+            start.On = false;
+            AdbSetup.Flow(LogLine, (ok, msg) =>
+            {
+                LogLine("");
+                LogLine((ok ? "✓ " : "✕ ") + msg);
+                if (ok) LogLine(L.T("Telefonda SamirBeam-ı aç — sihirbaz yaşıl olmalıdır.", "Open SamirBeam on the phone — the wizard should be green."));
+                try
+                {
+                    BeginInvoke(new Action(() =>
+                    {
+                        running = false;
+                        if (!start.IsDisposed) start.On = true;
+                    }));
+                }
+                catch { }
+            });
+        }
+    }
+}

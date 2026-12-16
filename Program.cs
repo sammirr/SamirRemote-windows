@@ -31,8 +31,11 @@ namespace SamirBeam
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) => Log.Error("UI error: " + e.Exception);
 
+            T.InitScale();
             var settings = new Settings();
             L.Lang = settings.Lang;
+            Fx.Init(settings);
+            Fx.Warm();                                 // render the sound files once (the first sound plays without delay)
             bool startHidden = args.Contains("--tray");
             using var form = new MainForm(settings, instance, startHidden);
             Application.Run(form);

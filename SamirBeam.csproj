@@ -28,6 +28,8 @@
 
   <ItemGroup>
     <Compile Include="*.cs" />
+    <!-- the SamirBeam logo (same as the Python version) — also drawn in the window, the side rail and the tray -->
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" Condition="Exists('app.ico')" />
   </ItemGroup>
 
   <ItemGroup>

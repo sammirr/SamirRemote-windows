@@ -162,6 +162,8 @@ Filename: "{app}\SamirBeam.exe"; Description: "{cm:LaunchApp}"; Flags: nowait po
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam C#"""; Flags: runhidden; RunOnceId: "DelFirewall"
+; Administrator mode: remove ITS scheduled task (only if it starts this installation) and give Windows its secure UAC desktop back
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t = Get-ScheduledTask -TaskName 'SamirBeam' -ErrorAction SilentlyContinue; if ($t -and ($t.Actions | Where-Object {{ $_.Execute -like '*SamirBeam C#*' }})) {{ Unregister-ScheduledTask -TaskName 'SamirBeam' -Confirm:$false; Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name PromptOnSecureDesktop -Value 1 }"""; Flags: runhidden; RunOnceId: "DelAdminTask"
 
 [Code]
 function TailscaleInstalled(): Boolean;

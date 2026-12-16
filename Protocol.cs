@@ -206,17 +206,27 @@ bcS6HFvlcVLDkjdOZxoYpA/54ItSlGnp4ueZtso44qL8UJ52yW+kDDFJ
             return ssl;
         }
 
-        /// <summary>Client side (used by the self-test; the viewer comes in a later phase).</summary>
-        public static SslStream WrapClient(Socket s)
+        /// <summary>Client side (the viewer). The certificate must be ours (pinned fingerprint).
+        /// timeout — seconds for the whole handshake (a silent host must not hang the connect).</summary>
+        public static SslStream WrapClient(Socket s, double timeout = 10)
         {
             var ns = new NetworkStream(s, ownsSocket: false);
             var ssl = new SslStream(ns, false, (sender, cert, chain, errors) => Fingerprint(cert) == PinSha256);
-            ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(1, timeout)));
+            try
             {
-                TargetHost = "SamirRemote",
-                EnabledSslProtocols = SslProtocols.None,
-                CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
-            }).GetAwaiter().GetResult();
+                ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+                {
+                    TargetHost = "SamirRemote",
+                    EnabledSslProtocols = SslProtocols.None,
+                    CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
+                }, cts.Token).GetAwaiter().GetResult();
+            }
+            catch
+            {
+                ssl.Dispose();
+                throw;
+            }
             return ssl;
         }
     }
