@@ -16,6 +16,13 @@ import struct
 import sys
 import time
 
+# Windows runners print through cp1252: "→", "✓", "ə" would crash every print. Always UTF-8, never crash.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 PIN = "c6aac8d75c2312c1ac138349ea4d949cba223b5f3c40b8d6e8f042c24ee52b7d"
 ROUNDS = 200_000
 
