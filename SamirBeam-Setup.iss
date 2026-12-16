@@ -124,6 +124,8 @@ az.TaskAutostart=Windows açılanda avtomatik başla (saatın yanında, gizli)
 en.TaskAutostart=Start automatically with Windows (hidden, next to the clock)
 az.TaskFirewall=Windows Firewall icazəsi (digər cihazlar bu kompüterə qoşula bilsin)
 en.TaskFirewall=Windows Firewall rule (so other devices can connect to this computer)
+az.TaskAdmin=Administrator rejimi — Task Manager və admin pəncərələri hər qoşulmada uzaqdan idarə olunsun (Windows ilə admin kimi başlayır, UAC "Bəli/Xeyr" uzaqdan görünür)
+en.TaskAdmin=Administrator mode — control Task Manager and admin windows remotely on every connection (starts as admin with Windows, the UAC "Yes/No" prompt is visible remotely)
 az.GroupExtra=Əlavə:
 en.GroupExtra=Extras:
 az.LaunchApp=SamirBeam-u indi aç
@@ -135,6 +137,7 @@ en.UninstallKeep=Settings are kept (AppData\Roaming\SamirRemote) — if you rein
 Name: "desktopicon"; Description: "{cm:TaskDesktop}"; GroupDescription: "{cm:GroupExtra}"
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:GroupExtra}"; Flags: unchecked
 Name: "firewall"; Description: "{cm:TaskFirewall}"; GroupDescription: "{cm:GroupExtra}"
+Name: "adminmode"; Description: "{cm:TaskAdmin}"; GroupDescription: "{cm:GroupExtra}"
 
 [Files]
 Source: "{#SrcDir}\SamirBeam.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -153,14 +156,22 @@ Name: "{autodesktop}\SamirBeam"; Filename: "{app}\SamirBeam.exe"; WorkingDir: "{
 
 [Registry]
 ; the same value the program itself uses for "Start with Windows" — so only ONE SamirBeam starts with Windows
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SamirRemote"; ValueData: """{app}\SamirBeam.exe"" --tray"; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SamirRemote"; ValueData: """{app}\SamirBeam.exe"" --tray"; Tasks: autostart and not adminmode
+; Administrator mode starts SamirBeam itself (as admin) — the normal autostart must not start a second, non-admin copy first
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "SamirRemote"; Flags: deletevalue; Tasks: adminmode
 
 [Run]
 ; firewall rules are matched by THIS program's path too — the Python SamirBeam's rule (same name) is left alone
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam C#"""; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam"" program=""{app}\SamirBeam.exe"""; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""SamirBeam"" dir=in action=allow program=""{app}\SamirBeam.exe"" enable=yes profile=any"; Flags: runhidden; Tasks: firewall
-Filename: "{app}\SamirBeam.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Administrator mode: a logon task with the highest rights (the same task the program's Settings creates) —
+; SamirBeam then always runs as admin, so admin windows can be controlled on every connection without asking again
+Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""SamirBeam"" /SC ONLOGON /RL HIGHEST /IT /RU ""{username}"" /TR ""\""{app}\SamirBeam.exe\"" --tray"""; Flags: runhidden; Tasks: adminmode
+; the UAC "Yes/No" prompt on the normal desktop, so it can be seen and clicked remotely (restored on uninstall)
+Filename: "{sys}\reg.exe"; Parameters: "add ""HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"" /v PromptOnSecureDesktop /t REG_DWORD /d 0 /f"; Flags: runhidden; Tasks: adminmode
+Filename: "{app}\SamirBeam.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Tasks: not adminmode
+Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""SamirBeam"""; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runhidden; Tasks: adminmode
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam C#"""; Flags: runhidden; RunOnceId: "DelFirewallOld"
