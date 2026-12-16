@@ -31,37 +31,51 @@ namespace SamirBeam
 
         public static string PipeName(int session) => "SamirBeamInput-" + session;
 
-        /// <summary>Is the helper reachable now (Settings status)? Tries to connect once (≤150 ms).</summary>
+        /// <summary>Is the helper reachable now (Settings status)? Tries to connect and waits ≤ 0.6 s.</summary>
         public static bool Probe()
         {
             if (IsHelperProcess) return false;
             lock (Lk)
             {
                 nextTry = 0;
-                return Ensure();
+                if (Ensure()) return true;
             }
+            for (int i = 0; i < 12 && connecting; i++) Thread.Sleep(50);       // ≤ 0.6 s, Settings only
+            lock (Lk) return pipe != null && pipe.IsConnected;
         }
 
+        static volatile bool connecting;
+
+        /// <summary>Is the helper connected? Never waits: a (re)connect runs on its own thread, at most every 5 s —
+        /// this is called on the input path, and waiting there made the remote mouse stutter.</summary>
         static bool Ensure()
         {
             if (pipe != null && pipe.IsConnected) return true;
-            if (Clock.Now() < nextTry) return false;
-            nextTry = Clock.Now() + 5;                     // not on every mouse move: at most every 5 s
-            try { pipe?.Dispose(); } catch { }
-            pipe = null;
-            if (!Elevation.IsAdmin) return false;          // only an elevated SamirBeam may use it (the pipe enforces it too)
-            try
+            if (pipe != null)
             {
-                var p = new NamedPipeClientStream(".", PipeName(Process.GetCurrentProcess().SessionId), PipeDirection.Out);
-                p.Connect(150);
-                pipe = p;
-                Log.Error("input helper connected (UAC can be clicked remotely)");
-                return true;
+                try { pipe.Dispose(); } catch { }
+                pipe = null;
             }
-            catch
+            if (connecting || Clock.Now() < nextTry || !Elevation.IsAdmin) return false;   // elevated only (the pipe enforces it too)
+            nextTry = Clock.Now() + 5;
+            connecting = true;
+            new Thread(() =>
             {
-                return false;
-            }
+                try
+                {
+                    var p = new NamedPipeClientStream(".", PipeName(Process.GetCurrentProcess().SessionId), PipeDirection.Out);
+                    p.Connect(500);
+                    lock (Lk)
+                    {
+                        pipe?.Dispose();
+                        pipe = p;
+                    }
+                    Log.Error("input helper connected (UAC can be clicked remotely)");
+                }
+                catch { }
+                finally { connecting = false; }
+            }) { IsBackground = true, Name = "helper-connect" }.Start();
+            return false;
         }
 
         static bool Write(byte[] msg)

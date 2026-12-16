@@ -311,7 +311,8 @@ namespace SamirBeam
         {
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
-            TopMost = true;
+            // on top through WS_EX_TOPMOST in CreateParams only — "TopMost = true" would activate the window
+            // when shown (ShowWithoutActivation is ignored then) and steal the keyboard focus
             StartPosition = FormStartPosition.Manual;
             BackColor = T.Accent;
             Opacity = 0.95;
@@ -349,7 +350,9 @@ namespace SamirBeam
             keepTop = new System.Windows.Forms.Timer { Interval = 3000 };
             keepTop.Tick += (s, e) =>
             {
-                try { TopMost = false; TopMost = true; } catch { }
+                // NOT "TopMost = false; TopMost = true": that activates the banner every 3 s and takes the
+                // keyboard focus away (typing a password in Settings jumped out of the box)
+                try { if (IsHandleCreated && Visible) Native.KeepOnTop(Handle); } catch { }
             };
             Shown += (s, e) =>
             {
@@ -391,7 +394,8 @@ namespace SamirBeam
         {
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
-            TopMost = true;
+            // on top through WS_EX_TOPMOST in CreateParams only — "TopMost = true" would activate the window
+            // when shown (ShowWithoutActivation is ignored then) and steal the keyboard focus
             StartPosition = FormStartPosition.Manual;
             BackColor = T.Border;
             Padding = new Padding(1);
