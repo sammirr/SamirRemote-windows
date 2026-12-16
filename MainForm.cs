@@ -512,7 +512,7 @@ namespace SamirBeam
                 T.Center(d, this);
                 d.Show(this);
             }));
-            m.Items.Add(MenuColors.Item(L.T("Komponentləri yoxla (Firewall, Tailscale…)", "Check components (Firewall, Tailscale…)"), () => RunSetupCheck(true)));
+            m.Items.Add(MenuColors.Item(L.T("Komponentləri yoxla (Firewall, qısayol)", "Check components (Firewall, shortcut)"), () => RunSetupCheck(true)));
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(MenuColors.Item(L.T("Haqqında", "About"), About));
             m.Items.Add(MenuColors.Item(L.T("Çıxış", "Exit"), Quit));
@@ -538,8 +538,8 @@ namespace SamirBeam
         void About()
         {
             Ask.Info(this, $"{AppInfo.Name} v{AppInfo.Version}\n\n" + L.T(
-                "Öz kompüterlərini və Android telefonunu internet üzərindən idarə etmək üçün.\nŞəbəkə: Tailscale. Telefon: SamirBeam APK / scrcpy.",
-                "Control your own computers and Android phone over the internet.\nNetwork: Tailscale. Phone: SamirBeam APK / scrcpy."));
+                "Öz kompüterlərini və Android telefonunu internet üzərindən idarə etmək üçün.\nTelefon: SamirBeam APK / scrcpy.",
+                "Control your own computers and Android phone over the internet.\nPhone: SamirBeam APK / scrcpy."));
         }
 
         public void SetStatus(string text, Color? color = null)
@@ -561,13 +561,11 @@ namespace SamirBeam
             SetTrayState(st);
         }
 
-        // ------------------------------------------------------------ setup check (Firewall, Tailscale, shortcut)
+        // ------------------------------------------------------------ setup check (Firewall, shortcut)
         static (string Az, string En) SetupText(string k) => k switch
         {
             "firewall" => ("Windows Firewall icazəsi — digər cihazlar bu kompüterə qoşula bilsin (bir dəfə \"Bəli\" soruşulacaq)",
                            "Windows Firewall rule — so other devices can connect to this computer (you'll be asked \"Yes\" once)"),
-            "tailscale" => ("Tailscale — internet üzərindən qoşulmaq üçün şəbəkə (rəsmi quraşdırıcı yüklənəcək, ~30 MB)",
-                            "Tailscale — the network used to connect over the internet (the official installer will be downloaded, ~30 MB)"),
             _ => ("Masaüstündə və Start menyusunda SamirBeam qısayolu", "SamirBeam shortcut on the desktop and in the Start menu"),
         };
 
@@ -640,19 +638,6 @@ namespace SamirBeam
                     Post(() => SetStatus(L.T("Firewall icazəsi əlavə edilir — \"Bəli\" bas…", "Adding the Firewall rule — press \"Yes\"…"), T.Text));
                     (WinUtil.FixFirewall() ? done : failed).Add(k);
                 }
-                else if (k == "tailscale")
-                {
-                    var (ok, why) = WinUtil.InstallTailscale((got, total) =>
-                    {
-                        var pct = total > 0 ? $" {got * 100 / total}%" : "";
-                        Post(() => SetStatus(L.T("Tailscale yüklənir…", "Downloading Tailscale…") + pct, T.Text));
-                    });
-                    (ok ? done : failed).Add(k);
-                    if (ok)
-                        Post(() => Ask.Info(this, L.T(
-                            "Tailscale quraşdırıcısı açıldı. Qurulandan sonra saatın yanındakı Tailscale ikonuna bas və DİGƏR cihazlardakı eyni hesabla daxil ol.",
-                            "The Tailscale installer opened. After it's installed, click the Tailscale icon next to the clock and sign in with the SAME account as your other devices.")));
-                }
                 else if (k == "shortcut")
                     (WinUtil.FixShortcut() ? done : failed).Add(k);
                 else failed.Add(k);
@@ -706,8 +691,8 @@ namespace SamirBeam
             if (statCount != null) statCount.Text = items.Count.ToString();
             if (items.Count == 0)
             {
-                var l = T.Label(L.T("Hələ heç bir cihaz yoxdur.\n\nYuxarıda qarşı kompüterin Tailscale IP-sini yazıb \"Qoşul\" bas,\nvə ya \"+ Telefon\" ilə telefon əlavə et.",
-                                    "No devices yet.\n\nEnter the other computer's Tailscale IP above and press \"Connect\",\nor add a phone with \"+ Phone\"."),
+                var l = T.Label(L.T("Hələ heç bir cihaz yoxdur.\n\nYuxarıda qarşı kompüterin ünvanını yazıb \"Qoşul\" bas,\nvə ya \"+ Telefon\" ilə telefon əlavə et.",
+                                    "No devices yet.\n\nEnter the other computer's address above and press \"Connect\",\nor add a phone with \"+ Phone\"."),
                                 10, false, T.Muted, T.Bg);
                 grid.Controls.Add(l);
             }
@@ -810,9 +795,9 @@ namespace SamirBeam
             (string Title, string Text) r = phone && (reason == "refused" || reason == "timeout" || reason == "unreachable")
                 ? Reasons.Text(reason, true) : Reasons.Info(reason);
             string extra = "";
-            if (!ips.Any(Net.IsTailscale))
-                extra = L.T("\n\n⚠ BU kompüterdə Tailscale IP-si (100.x) yoxdur — Tailscale-i aç və qoşul. Bu da səbəb ola bilər.",
-                            "\n\n⚠ THIS computer has no Tailscale IP (100.x) — open Tailscale and connect. That could also be the reason.");
+            if (ips.Count == 0)
+                extra = L.T("\n\n⚠ BU kompüterin şəbəkəsi yoxdur — bu da səbəb ola bilər.",
+                            "\n\n⚠ THIS computer has no network — that could also be the reason.");
             return (r.Title, r.Text + extra);
         }
 
@@ -1017,8 +1002,7 @@ namespace SamirBeam
             if (ips.Count > 0)
             {
                 lblIp.Text = ips[0];
-                hint = Net.IsTailscale(ips[0]) ? "" : L.T("Tailscale IP-si tapılmadı. İnternet üzərindən qoşulmaq üçün Tailscale-i qur və aç.",
-                                                         "No Tailscale IP found. To connect over the internet, install and enable Tailscale.");
+                hint = "";
             }
             else
             {
@@ -1347,7 +1331,7 @@ namespace SamirBeam
             try { a = Fmt.ParseAddress(text); }
             catch (FormatException)
             {
-                Ask.Error(this, L.T("Ünvan düzgün deyil. Məsələn: 100.101.102.103", "The address is invalid. Example: 100.101.102.103"));
+                Ask.Error(this, L.T("Ünvan düzgün deyil. Məsələn: 192.168.1.20", "The address is invalid. Example: 192.168.1.20"));
                 return;
             }
             ConnectPc(a.Host, a.Port, Store.Find("pc", a.Host, a.Port));
@@ -1493,16 +1477,6 @@ namespace SamirBeam
             viewers.Add(v);
             v.Show();
             RefreshCards();
-        }
-
-        public void RelayWarning(string label, string where)
-        {
-            Toast.Pop(L.T("⚠ Bağlantı relay ilə gedir", "⚠ The connection goes through a relay"),
-                L.T($"{label}: Tailscale birbaşa qoşula bilmədi, məlumat uzaq serverdən ({(string.IsNullOrEmpty(where) ? "DERP" : where)}) keçir — buna görə gecikmə və donma ola bilər.\n" +
-                    "Kömək edə bilər: hər iki kompüterdə Tailscale-i yenidən başlat; mobil internet yox, Wi-Fi/kabel işlət; routerdə UPnP-ni aç.",
-                    $"{label}: Tailscale couldn't connect directly, data goes through a remote server ({(string.IsNullOrEmpty(where) ? "DERP" : where)}) — so there may be lag and freezes.\n" +
-                    "What can help: restart Tailscale on both computers; use Wi-Fi/cable instead of mobile data; enable UPnP on the router."),
-                null, null, 20);
         }
 
         public void ViewerClosed(ViewerForm v)
@@ -1705,10 +1679,10 @@ namespace SamirBeam
             SetStatus($"{name}: " + L.T("telefona qoşulmaq alınmadı", "couldn't connect to the phone"), T.Accent);
             outp ??= "";
             Ask.Error(this, $"{name}\n\n" + L.T(
-                "Telefona qoşulmaq alınmadı.\n\nYoxla:\n• Telefonda Tailscale qoşulub və Wi-Fi-dadır?\n" +
+                "Telefona qoşulmaq alınmadı.\n\nYoxla:\n• Telefon və bu kompüter eyni Wi-Fi-dadır?\n" +
                 "• Wireless debugging açıqdır? (Telefon yenidən başlayanda port dəyişir —\n  kartda sağ klik → Telefon ayarları ilə yeni portu yaz.)\n" +
                 "• İlk dəfədirsə, əvvəl cütləşdir (pair).\n\nƏtraflı: ",
-                "Couldn't connect to the phone.\n\nCheck:\n• Is Tailscale connected on the phone and is it on Wi-Fi?\n" +
+                "Couldn't connect to the phone.\n\nCheck:\n• Are the phone and this computer on the same Wi-Fi?\n" +
                 "• Is Wireless debugging on? (The port changes when the phone restarts —\n  right-click the card → Phone settings and enter the new port.)\n" +
                 "• If it's the first time, pair first.\n\nDetails: ") + (outp.Length > 600 ? outp.Substring(outp.Length - 600) : outp));
         }

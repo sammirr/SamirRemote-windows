@@ -619,21 +619,21 @@ namespace SamirBeam
     sealed class PhoneDialog : DarkDialog
     {
         const string HelpAz =
-            "1) Telefona Tailscale qur və kompüterdəki eyni hesabla gir.\n" +
+            "1) Telefon və bu kompüter eyni Wi-Fi şəbəkəsində olsun.\n" +
             "2) Ayarlar → Telefon haqqında → \"Build number\"a 7 dəfə bas (Developer options açılır).\n" +
             "3) Developer options → Wireless debugging-i aç.\n" +
             "4) İlk dəfə: \"Pair device with pairing code\" bas, aşağıda IP, pair portu və 6 rəqəmli\n" +
             "    kodu yazıb \"Cütləşdir\" bas.\n" +
             "5) Qoşulma portu: Wireless debugging ekranında IP-nin yanında yazılan port.\n" +
-            "IP olaraq telefonun Tailscale IP-sini (100.x.x.x) yaz.";
+            "IP olaraq Wireless debugging ekranında görünən ünvanı yaz.";
         const string HelpEn =
-            "1) Install Tailscale on the phone and sign in with the same account as the computer.\n" +
+            "1) The phone and this computer must be on the same Wi-Fi network.\n" +
             "2) Settings → About phone → tap \"Build number\" 7 times (Developer options appear).\n" +
             "3) Developer options → turn on Wireless debugging.\n" +
             "4) First time: tap \"Pair device with pairing code\", enter the IP, pair port and 6-digit\n" +
             "    code below and press \"Pair\".\n" +
             "5) Connect port: the port shown next to the IP on the Wireless debugging screen.\n" +
-            "For the IP enter the phone's Tailscale IP (100.x.x.x).";
+            "For the IP enter the address shown on the Wireless debugging screen.";
 
         readonly MainForm app;
         readonly Device item;

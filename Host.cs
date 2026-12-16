@@ -211,7 +211,7 @@ namespace SamirBeam
             {
                 var first = new byte[1];
                 int n = 0;
-                conn.ReceiveTimeout = 3000;     // on a relay (DERP) path the hello can arrive late
+                conn.ReceiveTimeout = 3000;     // on a slow network the hello can arrive late
                 try { n = conn.Receive(first, 0, 1, SocketFlags.Peek); }
                 catch (SocketException) { n = 0; }
                 conn.ReceiveTimeout = 0;

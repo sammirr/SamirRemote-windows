@@ -287,7 +287,6 @@ namespace SamirBeam
         readonly List<ToolStripMenuItem> monItems = new List<ToolStripMenuItem>();
         string preset = "auto";
         JsonObject serverStats = new JsonObject();
-        string conn;
         RectangleF disp = new RectangleF(0, 0, 1, 1);
         double lastMove;
         readonly HashSet<MouseButtons> pressed = new HashSet<MouseButtons>();
@@ -395,7 +394,6 @@ namespace SamirBeam
             };
 
             bridge.Viewer = this;
-            new Thread(ConnLoop) { IsBackground = true, Name = "tailscale-path" }.Start();
             Shown += (s, e) =>
             {
                 T.DarkTitle(this);
@@ -682,27 +680,6 @@ namespace SamirBeam
             if (browser != null && browser.AliveB) browser.OnListing(data);
         }
 
-        void ConnLoop()
-        {
-            bool warned = false;
-            while (!Closed)
-            {
-                var s = Sess;
-                var r = s == null ? null : TsNet.PeerConnection(s.Host);
-                if (r != null)
-                {
-                    var (kind, where) = r.Value;
-                    conn = kind == "direct" ? L.T("birbaşa ✓", "direct ✓") : $"RELAY {where} " + L.T("(yavaş)", "(slow)");
-                    if (kind == "relay" && !warned)
-                    {
-                        warned = true;
-                        app.Post(() => app.RelayWarning(DevName, where));
-                    }
-                }
-                for (int i = 0; i < 15 && !Closed; i++) Thread.Sleep(1000);
-            }
-        }
-
         // ------------------------------------------------------------ picture
         (int dw, int dh, int ox, int oy) Fit(int fw, int fh)
         {
@@ -901,7 +878,6 @@ namespace SamirBeam
                 parts.Insert(0, L.T("⏳ zəif internet — görüntü yüklənir…", "⏳ slow internet — picture loading…"));
             if (st.ContainsKey("rtt")) parts.Add(L.T("gecikmə", "latency") + $" {J.Long(st, "rtt", 0)} ms");
             if (J.Long(st, "lvl", 0) != 0) parts.Add(L.T("keyfiyyət", "quality") + $" {J.Long(st, "lvl", 0)}/{J.Long(st, "lvls", 5)}");
-            if (conn != null) parts.Add(conn);
             Text = $"{DevName} — " + string.Join(" · ", parts) + $" — {AppInfo.Name}";
         }
 

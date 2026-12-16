@@ -16,7 +16,7 @@ YENİ: görünüş və menyular Python versiyası (7.x) ilə eynidir
   • Ayarlar: ad, giriş qaydası, şifrə, port, gələn fayllar qovluğu, Windows ilə başla, saatın yanına gizlət,
     ümumi buraxılış, Administrator rejimi (UAC uzaqdan görünür), səslər, animasiyalar, səs səviyyəsi.
   • ☰ menyu: gələn fayllar qovluğu, kompüter / telefon əlavə et, telefonu USB ilə avtomatik qur,
-    komponentləri yoxla (Firewall, Tailscale), Haqqında, Çıxış.
+    komponentləri yoxla (Firewall, qısayol), Haqqında, Çıxış.
 
 VACİB
   • Köhnə SamirBeam (Python, 7.x) açıqdırsa, bu proqram açılmayacaq — eyni anda yalnız biri işləyir.
@@ -49,7 +49,7 @@ NEW: the look and menus are the same as the Python version (7.x)
   • Settings: name, access mode, password, port, incoming files folder, start with Windows, hide next to the clock,
     shared clipboard, Administrator mode (UAC visible remotely), sounds, animations, volume.
   • ☰ menu: incoming files folder, add computer / phone, set up the phone over USB,
-    check components (Firewall, Tailscale), About, Exit.
+    check components (Firewall, shortcut), About, Exit.
 
 IMPORTANT
   • If the old SamirBeam (Python, 7.x) is open, this program won't open — only one runs at a time.

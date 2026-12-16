@@ -124,20 +124,10 @@ az.TaskAutostart=Windows açılanda avtomatik başla (saatın yanında, gizli)
 en.TaskAutostart=Start automatically with Windows (hidden, next to the clock)
 az.TaskFirewall=Windows Firewall icazəsi (digər cihazlar bu kompüterə qoşula bilsin)
 en.TaskFirewall=Windows Firewall rule (so other devices can connect to this computer)
-az.TaskTailscale=Tailscale-i yüklə və qur (internet üzərindən qoşulmaq üçün, ~30 MB)
-en.TaskTailscale=Download and install Tailscale (to connect over the internet, ~30 MB)
 az.GroupExtra=Əlavə:
 en.GroupExtra=Extras:
 az.LaunchApp=SamirBeam-u indi aç
 en.LaunchApp=Launch SamirBeam now
-az.TsDownloading=Tailscale yüklənir...
-en.TsDownloading=Downloading Tailscale...
-az.TsInstalling=Tailscale quraşdırılır...
-en.TsInstalling=Installing Tailscale...
-az.TsFailed=Tailscale avtomatik qurulmadı. Sonra tailscale.com/download saytından qura bilərsən.
-en.TsFailed=Tailscale couldn't be installed automatically. You can install it later from tailscale.com/download.
-az.TsSignIn=Tailscale quruldu. Saatın yanındakı Tailscale ikonuna bas və DİGƏR cihazlardakı eyni hesabla daxil ol.
-en.TsSignIn=Tailscale is installed. Click the Tailscale icon next to the clock and sign in with the SAME account as your other devices.
 az.UninstallKeep=Ayarlar saxlanılır (AppData\Roaming\SamirRemote) — yenidən qursan, hər şey yerində olacaq.
 en.UninstallKeep=Settings are kept (AppData\Roaming\SamirRemote) — if you reinstall, everything will be back.
 
@@ -145,7 +135,6 @@ en.UninstallKeep=Settings are kept (AppData\Roaming\SamirRemote) — if you rein
 Name: "desktopicon"; Description: "{cm:TaskDesktop}"; GroupDescription: "{cm:GroupExtra}"
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:GroupExtra}"; Flags: unchecked
 Name: "firewall"; Description: "{cm:TaskFirewall}"; GroupDescription: "{cm:GroupExtra}"
-Name: "tailscale"; Description: "{cm:TaskTailscale}"; GroupDescription: "{cm:GroupExtra}"; Check: NeedTailscale
 
 [Files]
 Source: "{#SrcDir}\SamirBeam.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -180,18 +169,6 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t = Get-ScheduledTask -TaskName 'SamirBeam' -ErrorAction SilentlyContinue; if ($t -and ($t.Actions | Where-Object {{ $_.Execute -like '*SamirBeam C#*' }})) {{ Unregister-ScheduledTask -TaskName 'SamirBeam' -Confirm:$false; Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name PromptOnSecureDesktop -Value 1 }"""; Flags: runhidden; RunOnceId: "DelAdminTask"
 
 [Code]
-function TailscaleInstalled(): Boolean;
-begin
-  Result := FileExists(ExpandConstant('{commonpf32}\Tailscale\tailscale.exe'));
-  if (not Result) and IsWin64 then
-    Result := FileExists(ExpandConstant('{commonpf64}\Tailscale\tailscale.exe'));
-end;
-
-function NeedTailscale(): Boolean;
-begin
-  Result := not TailscaleInstalled();
-end;
-
 procedure KillApp();
 var
   rc: Integer;
@@ -214,39 +191,6 @@ function InitializeUninstall(): Boolean;
 begin
   KillApp();
   Result := True;
-end;
-
-procedure InstallTailscale();
-var
-  rc: Integer;
-  f: String;
-  ok: Boolean;
-begin
-  ok := False;
-  try
-    WizardForm.StatusLabel.Caption := CustomMessage('TsDownloading');
-    DownloadTemporaryFile('https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe', 'tailscale-setup.exe', '', nil);
-    f := ExpandConstant('{tmp}\tailscale-setup.exe');
-    WizardForm.StatusLabel.Caption := CustomMessage('TsInstalling');
-    if Exec(f, '/quiet /norestart', '', SW_SHOW, ewWaitUntilTerminated, rc) then
-      ok := (rc = 0) or (rc = 3010);
-    if not ok then
-      // the silent mode didn't work — show Tailscale's own installer window instead
-      if Exec(f, '', '', SW_SHOW, ewWaitUntilTerminated, rc) then
-        ok := TailscaleInstalled();
-  except
-    Log('Tailscale: ' + GetExceptionMessage);
-  end;
-  if ok or TailscaleInstalled() then
-    MsgBox(CustomMessage('TsSignIn'), mbInformation, MB_OK)
-  else
-    MsgBox(CustomMessage('TsFailed'), mbError, MB_OK);
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('tailscale') then
-    InstallTailscale();
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

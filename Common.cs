@@ -206,7 +206,7 @@ namespace SamirBeam
             catch { return "PC"; }
         }
 
-        /// <summary>This computer's IPv4 addresses; the Tailscale address (100.64.0.0/10) first.</summary>
+        /// <summary>This computer's IPv4 addresses (local network first).</summary>
         public static List<string> LocalIps()
         {
             var ips = new List<string>();
@@ -226,14 +226,15 @@ namespace SamirBeam
                 }
             }
             catch { }
-            return ips.OrderBy(ip => IsTailscale(ip) ? 0 : 1).ToList();
+            return ips.OrderBy(ip => IsPrivateLan(ip) ? 0 : 1).ToList();
         }
 
-        public static bool IsTailscale(string ip)
+        /// <summary>Home/office network address (192.168.x.x, 10.x.x.x, 172.16–31.x.x).</summary>
+        public static bool IsPrivateLan(string ip)
         {
             if (!IPAddress.TryParse(ip, out var a) || a.AddressFamily != AddressFamily.InterNetwork) return false;
             var b = a.GetAddressBytes();
-            return b[0] == 100 && (b[1] & 0xC0) == 64;      // 100.64.0.0/10
+            return b[0] == 10 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] >= 16 && b[1] <= 31);
         }
     }
 

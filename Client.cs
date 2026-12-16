@@ -92,13 +92,13 @@ namespace SamirBeam
                 "Qarşı kompüter heç cavab vermir.\n\n" +
                 "• Kompüter sönülü və ya yuxu rejimindədir, ya da interneti kəsilib.\n" +
                 "• Qarşıda SamirBeam bağlanıb.\n" +
-                "• Qarşı kompüterdə Tailscale qoşulmayıb (ikonda \"Connected\" olmalıdır).\n" +
+                "• Ünvan səhvdir və ya kompüterlər fərqli şəbəkədədir.\n" +
                 "• Qarşı kompüterdə Windows Firewall SamirBeam-ı bloklayır — orada SamirBeam-ı\n" +
                 "  yenidən aç və Firewall soruşanda \"Bəli/Allow\" bas."),
             ["unreachable"] = ("Şəbəkə tapılmır",
                 "Bu ünvana yol yoxdur.\n\n" +
-                "• BU kompüterdə Tailscale qoşulmayıb və ya fərqli hesabdadır.\n" +
-                "• IP səhv yazılıb (Tailscale IP-si 100. ilə başlayır)."),
+                "• BU kompüterin interneti və ya şəbəkəsi yoxdur.\n" +
+                "• Ünvan səhv yazılıb."),
             ["old"] = ("Köhnə versiya",
                 "Qarşıda SamirBeam-un köhnə versiyası işləyir.\n\n" +
                 "• Qarşıda da yeni versiyanı qur.\n" +
@@ -120,13 +120,13 @@ namespace SamirBeam
                 "The other computer doesn't answer at all.\n\n" +
                 "• The computer is off or asleep, or lost its internet.\n" +
                 "• SamirBeam was closed there.\n" +
-                "• Tailscale isn't connected on the other computer (the icon should say \"Connected\").\n" +
+                "• The address is wrong or the computers are on different networks.\n" +
                 "• Windows Firewall on the other computer blocks SamirBeam — reopen SamirBeam there\n" +
                 "  and click \"Allow\" when the Firewall asks."),
             ["unreachable"] = ("Network not found",
                 "There's no route to this address.\n\n" +
-                "• Tailscale isn't connected on THIS computer or is on another account.\n" +
-                "• The IP is wrong (Tailscale IPs start with 100.)."),
+                "• THIS computer has no internet or network.\n" +
+                "• The address is wrong."),
             ["old"] = ("Old version",
                 "An old version of SamirBeam is running there.\n\n" +
                 "• Install the new version there too.\n" +
@@ -225,21 +225,21 @@ namespace SamirBeam
                     if (phone)
                         return (L.T("Cavab yoxdur", "No reply"),
                             L.T("• Telefon sönüb, yuxuya gedib və ya interneti kəsilib.\n" +
-                                "• Telefonda Tailscale (VPN) qoşulmayıb.\n" +
+                                "• Ünvan səhvdir və ya telefon başqa şəbəkədədir.\n" +
                                 "• Telefonun interneti dəyişdi (Wi-Fi ↔ mobil) — bir neçə saniyə gözlə.",
                                 "• The phone is off, asleep, or lost its internet.\n" +
-                                "• Tailscale (VPN) isn't connected on the phone.\n" +
+                                "• The address is wrong or the phone is on another network.\n" +
                                 "• The phone switched networks (Wi-Fi ↔ mobile) — wait a few seconds."));
                     return (L.T("Cavab yoxdur", "No reply"),
                         L.T("• Qarşı kompüter sönüb, yuxuya gedib və ya interneti kəsilib.\n" +
-                            "• Orada Tailscale qoşulmayıb.",
+                            "• Ünvan səhvdir və ya kompüter başqa şəbəkədədir.",
                             "• The other computer is off, asleep, or lost its internet.\n" +
-                            "• Tailscale isn't connected there."));
+                            "• The address is wrong or the computer is on another network."));
                 case "unreachable":
                     return (L.T("Şəbəkə tapılmır", "Network not found"),
-                        L.T("• BU kompüterdə Tailscale qoşulmayıb və ya başqa hesabdadır.\n" +
+                        L.T("• Ünvan səhv yazılıb.\n" +
                             "• Bu kompüterin interneti yoxdur.",
-                            "• Tailscale isn't connected on THIS computer or is on another account.\n" +
+                            "• The address is wrong.\n" +
                             "• This computer has no internet."));
                 case "reset":
                     return (L.T("Bağlantı qəfil qırıldı", "Connection reset"),

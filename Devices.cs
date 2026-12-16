@@ -1,5 +1,5 @@
 // The saved computer/phone list (devices.json — the same file as the Python version), small helpers,
-// Windows features (Administrator mode, UAC, firewall, shortcuts), Tailscale and the phone tools (adb / scrcpy).
+// Windows features (Administrator mode, UAC, firewall, shortcuts) and the phone tools (adb / scrcpy).
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http;
@@ -39,7 +39,7 @@ namespace SamirBeam
             return DateTimeOffset.FromUnixTimeMilliseconds((long)(ts * 1000)).LocalDateTime.ToString("dd.MM.yyyy");
         }
 
-        /// <summary>"100.1.2.3" or "100.1.2.3:5901" → (host, port). Throws FormatException.</summary>
+        /// <summary>"192.168.1.20" or "192.168.1.20:5901" → (host, port). Throws FormatException.</summary>
         public static (string Host, int Port) ParseAddress(string text, int defPort = AppInfo.DefaultPort)
         {
             text = (text ?? "").Trim();
@@ -419,17 +419,6 @@ namespace SamirBeam
             return RunElevated("cmd.exe", cmd) == 0 && FirewallOk();
         }
 
-        public static string TailscaleExe()
-        {
-            foreach (var b in new[] { Environment.GetEnvironmentVariable("ProgramFiles"), Environment.GetEnvironmentVariable("ProgramFiles(x86)") })
-            {
-                if (string.IsNullOrEmpty(b)) continue;
-                var p = Path.Combine(b, "Tailscale", "tailscale.exe");
-                if (File.Exists(p)) return p;
-            }
-            return null;
-        }
-
         static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
 
         static HttpClient HttpC()
@@ -458,24 +447,6 @@ namespace SamirBeam
         }
 
         public static string GetText(string url) => HttpC().GetStringAsync(url).GetAwaiter().GetResult();
-
-        /// <summary>Downloads the official Tailscale installer and starts it. (ok, reason)</summary>
-        public static (bool Ok, string Why) InstallTailscale(Action<long, long> progress)
-        {
-            var dst = Path.Combine(Path.GetTempPath(), "tailscale-setup.exe");
-            try
-            {
-                Download("https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe", dst, progress);
-                if (new FileInfo(dst).Length < 1_000_000) return (false, L.T("yüklənən fayl natamamdır", "the download is incomplete"));
-                Process.Start(new ProcessStartInfo(dst) { UseShellExecute = true });
-                return (true, null);
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Tailscale download failed: " + ex.Message);
-                return (false, ex.Message);
-            }
-        }
 
         static string[] ShortcutPaths()
         {
@@ -511,39 +482,9 @@ namespace SamirBeam
         {
             var outp = new List<string>();
             if (!FirewallOk()) outp.Add("firewall");
-            if (TailscaleExe() == null) outp.Add("tailscale");
             if (!ShortcutOk()) outp.Add("shortcut");
             var sk = new HashSet<string>(skipped ?? Array.Empty<string>());
             return outp.Where(k => !sk.Contains(k)).ToList();
-        }
-    }
-
-    // ====================================================================== Tailscale: direct or relay
-    static class TsNet
-    {
-        /// <summary>("direct", address) / ("relay", region) / null.</summary>
-        public static (string Kind, string Where)? PeerConnection(string ip)
-        {
-            var exe = WinUtil.TailscaleExe();
-            if (exe == null || ip == null || !ip.StartsWith("100.")) return null;
-            try
-            {
-                var (code, outp) = WinUtil.Run(exe, "status --json", 6000);
-                int i = outp.IndexOf('{');
-                if (i < 0) return null;
-                var st = JsonNode.Parse(outp.Substring(i)) as JsonObject;
-                if (st?["Peer"] is not JsonObject peers) return null;
-                foreach (var kv in peers)
-                {
-                    if (kv.Value is not JsonObject peer) continue;
-                    if (peer["TailscaleIPs"] is not JsonArray ips || !ips.Any(x => x?.ToString() == ip)) continue;
-                    var cur = J.Str(peer, "CurAddr", "");
-                    if (!string.IsNullOrEmpty(cur)) return ("direct", cur);
-                    return ("relay", J.Str(peer, "Relay", "") ?? "");
-                }
-            }
-            catch { }
-            return null;
         }
     }
 
