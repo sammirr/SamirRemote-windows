@@ -1,0 +1,57 @@
+SAMIRBEAM C# — YENİ C# MÜHƏRRİKİ (WINDOWS) — 1-ci MƏRHƏLƏ
+=========================================================
+
+VERSİYA AVTOMATİKDİR: GitHub hər yığılmada özü artırır (8.1, 8.2, 8.3 ...). Əl ilə heç nə dəyişmək lazım deyil.
+
+8.1: Setup (quraşdırıcı) əlavə olundu: SamirBeam-CSharp-Setup-<versiya>.exe — Proqramlar qovluğuna qurur,
+     Start menyusu və masaüstü qısayolu, Windows Firewall icazəsi, istəsən Windows ilə başlama və Tailscale.
+     Python SamirBeam-dan ayrı proqramdır ("SamirBeam C#") — ikisi də qurulu qala bilər, amma eyni anda biri işləyir.
+
+NƏ VAR (bu versiyada)
+  • Bu kompüterə qoşulmaq: telefondan (APK) və başqa kompüterdən (SamirBeam 7.x) — eyni protokol v3.
+  • Ekran (yalnız dəyişən hissələr, avtomatik keyfiyyət), siçan, klaviatura, bir neçə monitor.
+  • Fayl göndərmə / qəbul etmə / qovluqlara baxmaq, mübadilə buferi (kopyala-yapışdır).
+  • Şifrəli bağlantı (TLS), şifrə + "İcazə ver" rejimləri, şifrə təxmininə qarşı qoruma.
+  • Tək SamirBeam.exe — Python, pip, quraşdırma LAZIM DEYİL.
+  • Ayarlar, şifrə və dil köhnə versiyadan avtomatik götürülür (%APPDATA%\SamirRemote).
+  • İlk dəfə açılanda İngilis dilindədir, Ayarlar → Dil ilə Azərbaycancaya keçmək olar.
+
+HƏLƏ YOXDUR (növbəti mərhələlər)
+  • Buradan başqa cihazı idarə etmək (viewer) — 2-ci mərhələ. Hələlik bunun üçün 7.x istifadə et.
+  • UAC "Yes/No" və kilid ekranını idarə etmək (SYSTEM xidməti) — 3-cü mərhələ.
+
+VACİB
+  • Köhnə SamirBeam (Python, 7.x) açıqdırsa, bu proqram açılmayacaq — eyni anda yalnız biri işləyir.
+    Əvvəlcə köhnəni saatın yanındakı ikondan bağla.
+
+GITHUB-DA YIĞMAQ
+  1. Yeni repo yarat, adı: SamirBeam-CSharp (GitHub repo adında "#" işarəsinə icazə vermir).
+     Bu qovluqdakı bütün faylları yüklə.
+  2. Add file → Create new file → ad: .github/workflows/build.yml
+     İçinə WORKFLOW-csharp.yml.txt faylının mətnini yapışdır → Commit.
+  3. Actions-da yığılma özü başlayır (~5 dəq). Yığılmadan sonra avtomatik uyğunluq testi işləyir
+     (Python viewer-in protokolu ilə C# host yoxlanılır).
+  4. Releases → yalnız bir fayl: SamirBeam-CSharp-Setup-<versiya>.exe (quraşdırıcı).
+     (Fayl adında "#" olmur — GitHub onu dəyişir, ona görə "CSharp" yazılıb.)
+
+--------------------------------------------------------------------------------------------
+SAMIRBEAM C# — NEW C# ENGINE (WINDOWS) — PHASE 1
+
+THE VERSION IS AUTOMATIC: GitHub raises it on every build (8.1, 8.2, 8.3 ...). Nothing to edit by hand.
+
+8.1: added the Setup (SamirBeam-CSharp-Setup-<versiya>.exe): installs to Program Files, Start menu and desktop
+     shortcuts, Windows Firewall rule, optional start with Windows and Tailscale. A separate program
+     from the Python SamirBeam ("SamirBeam C#") — both can stay installed, only one runs at a time.
+
+IN THIS VERSION
+  • Connecting TO this computer from a phone (APK) or another computer (SamirBeam 7.x) — same protocol v3.
+  • Screen (changed regions only, automatic quality), mouse, keyboard, multiple monitors.
+  • File send / receive / browse, shared clipboard.
+  • Encrypted connections (TLS), password and "Allow" modes, protection against password guessing.
+  • A single SamirBeam.exe — NO Python, pip or installation needed.
+  • Settings, password and language are taken over from the old version automatically.
+  • Opens in English the first time; switch to Azerbaijani under Settings → Language.
+
+NOT YET (next phases)
+  • Controlling another device from here (viewer) — phase 2. Use 7.x for that for now.
+  • UAC "Yes/No" and lock screen control (SYSTEM service) — phase 3.

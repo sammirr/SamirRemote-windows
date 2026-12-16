@@ -1,0 +1,125 @@
+name: Build SamirBeam C# for Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Find the project
+        id: proj
+        shell: pwsh
+        run: |
+          $p = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Recurse -Filter SamirBeam.csproj | Select-Object -First 1
+          if (-not $p) { Write-Error "SamirBeam.csproj not found - upload all files of the zip"; exit 1 }
+          # automatic version: <major from SamirBeam.csproj>.<build number> — e.g. 8.1, 8.2, 8.3 ...
+          $m = Select-String -Path $p.FullName -Pattern '<Version>([0-9]+)'
+          $major = if ($m) { $m.Matches[0].Groups[1].Value } else { '8' }
+          $ver = "$major.$env:GITHUB_RUN_NUMBER"
+          "dir=$($p.DirectoryName)" >> $env:GITHUB_OUTPUT
+          "ver=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Project: $($p.FullName)  version $ver"
+
+      - name: Build SamirBeam.exe (single file, no install needed)
+        shell: pwsh
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          $ver = '${{ steps.proj.outputs.ver }}'
+          dotnet publish SamirBeam.csproj -c Release -o "$env:GITHUB_WORKSPACE\out" -nologo -p:Version=$ver -p:InformationalVersion=$ver
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item app.ico, OXU.txt "$env:GITHUB_WORKSPACE\out\"
+          Get-Item "$env:GITHUB_WORKSPACE\out\SamirBeam.exe" | Format-List Name, Length
+
+      - name: Compatibility test (Python viewer protocol against the C# host)
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          $inbox = Join-Path $env:RUNNER_TEMP 'inbox'
+          New-Item -ItemType Directory -Force -Path $inbox | Out-Null
+          $exe = "$env:GITHUB_WORKSPACE\out\SamirBeam.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList @('--test-host', '55900', 'test-pass-123', $inbox) -PassThru
+          Start-Sleep -Seconds 5
+          python "${{ steps.proj.outputs.dir }}\compat_test.py" 127.0.0.1 55900 test-pass-123 $inbox
+          $rc = $LASTEXITCODE
+          Write-Host "---- test host log ----"
+          Get-Content (Join-Path $env:RUNNER_TEMP 'testhost.log') -ErrorAction SilentlyContinue
+          Write-Host "---- error.log ----"
+          Get-Content "$env:APPDATA\SamirRemote\error.log" -ErrorAction SilentlyContinue
+          if ($rc -ne 0) {
+            # show the program's own log on the run page as well (visible without opening the log)
+            $logs = @((Join-Path $env:RUNNER_TEMP 'testhost.log'), "$env:APPDATA\SamirRemote\error.log")
+            foreach ($f in $logs) {
+              Get-Content $f -ErrorAction SilentlyContinue | Select-Object -Last 12 |
+                ForEach-Object { Write-Host "::warning title=$(Split-Path $f -Leaf)::$_" }
+            }
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          exit $rc
+
+      - name: Build the Setup (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+                  Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+                    Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { Write-Error "Inno Setup not found"; exit 1 }
+          $out = "$env:GITHUB_WORKSPACE\out"
+          & $iscc "/DAppVersion=${{ steps.proj.outputs.ver }}" "/DSrcDir=$out" "${{ steps.proj.outputs.dir }}\SamirBeam-Setup.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item "$out\SamirBeam-CSharp-Setup-${{ steps.proj.outputs.ver }}.exe" | Format-List Name, Length
+
+      - name: Test the Setup (silent install, firewall rule, uninstall)
+        shell: pwsh
+        run: |
+          $ver = '${{ steps.proj.outputs.ver }}'
+          $setup = "$env:GITHUB_WORKSPACE\out\SamirBeam-CSharp-Setup-$ver.exe"
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/LANG=en', '/TASKS=desktopicon,firewall', "/LOG=`"$env:RUNNER_TEMP\install.log`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(600000)) { throw 'install timed out' }
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" | Select-Object -Last 60; throw "install failed ($($p.ExitCode))" }
+          $app = Join-Path $env:ProgramFiles 'SamirBeam C#\SamirBeam.exe'
+          if (-not (Test-Path $app)) { throw "not installed: $app" }
+          Write-Host "installed: $app"
+          $rule = (netsh advfirewall firewall show rule name=all verbose) -join "`n"
+          if ($rule -notmatch [regex]::Escape($app)) { Write-Host $rule; throw 'firewall rule missing' }
+          Write-Host 'firewall rule: OK'
+          $un = Join-Path $env:ProgramFiles 'SamirBeam C#\unins000.exe'
+          $u = Start-Process $un -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+          $null = $u.Handle
+          $u.WaitForExit(300000) | Out-Null
+          # the Inno uninstaller re-launches itself from TEMP — wait for the files to go
+          $deadline = (Get-Date).AddMinutes(3)
+          while ((Test-Path $app) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (Test-Path $app) { throw 'uninstall left SamirBeam.exe behind' }
+          Start-Sleep -Seconds 3
+          $rule = (netsh advfirewall firewall show rule name=all verbose) -join "`n"
+          if ($rule -match [regex]::Escape($app)) { throw 'uninstall left the firewall rule behind' }
+          Write-Host 'install / uninstall: OK'
+          exit 0   # the last netsh query returns 1 (rule gone) — that is the expected result
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SamirBeam-CSharp-${{ steps.proj.outputs.ver }}
+          path: out/SamirBeam-CSharp-Setup-${{ steps.proj.outputs.ver }}.exe
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: csharp-v${{ steps.proj.outputs.ver }}
+          name: SamirBeam C# ${{ steps.proj.outputs.ver }} (Windows)
+          files: out/SamirBeam-CSharp-Setup-${{ steps.proj.outputs.ver }}.exe
