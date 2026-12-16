@@ -23,10 +23,16 @@ jobs:
         run: |
           $p = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Recurse -Filter SamirBeam.csproj | Select-Object -First 1
           if (-not $p) { Write-Error "SamirBeam.csproj not found - upload all files of the zip"; exit 1 }
-          # automatic version: <major from SamirBeam.csproj>.<build number> — e.g. 8.1, 8.2, 8.3 ...
-          $m = Select-String -Path $p.FullName -Pattern '<Version>([0-9]+)'
-          $major = if ($m) { $m.Matches[0].Groups[1].Value } else { '8' }
-          $ver = "$major.$env:GITHUB_RUN_NUMBER"
+          # version: app_version.txt (same numbering as the APK: 9.3, 9.4 ...; line 2 = the version name)
+          $vf = Join-Path $p.DirectoryName 'app_version.txt'
+          $ver = $null
+          if (Test-Path $vf) {
+            $ver = Get-Content $vf | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[0-9]+(\.[0-9]+)+$' } | Select-Object -First 1
+          }
+          if (-not $ver) {
+            $m = Select-String -Path $p.FullName -Pattern '<Version>([0-9.]+)</Version>'
+            $ver = if ($m) { $m.Matches[0].Groups[1].Value } else { '9.3' }
+          }
           "dir=$($p.DirectoryName)" >> $env:GITHUB_OUTPUT
           "ver=$ver" >> $env:GITHUB_OUTPUT
           Write-Host "Project: $($p.FullName)  version $ver"

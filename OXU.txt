@@ -1,7 +1,7 @@
 SAMIRBEAM — WINDOWS (C#-da yenidən yazılmış versiya)
 ====================================================
 
-VERSİYA AVTOMATİKDİR: GitHub hər yığılmada özü artırır (8.1, 8.2, 8.3 ...). Əl ilə heç nə dəyişmək lazım deyil.
+VERSİYA: app_version.txt faylındadır və APK ilə eynidir (9.3, 9.4 ...). Hər yenilənmədə ikisi birlikdə artır.
 
 YENİ: görünüş və menyular Python versiyası (7.x) ilə eynidir
   • Əsl SamirBeam loqosu (pəncərə, sol panel, saatın yanındakı ikon, Setup).
@@ -17,6 +17,9 @@ YENİ: görünüş və menyular Python versiyası (7.x) ilə eynidir
     ümumi buraxılış, Administrator rejimi (UAC uzaqdan görünür), səslər, animasiyalar, səs səviyyəsi.
   • ☰ menyu: gələn fayllar qovluğu, kompüter / telefon əlavə et, telefonu USB ilə avtomatik qur,
     komponentləri yoxla (Firewall, qısayol), Haqqında, Çıxış.
+
+YENİLƏMƏ: ⚙ Ayarlar → "Yeniləmələri yoxla". "Avtomatik yenilə" açıqdırsa, GitHub-da yeni versiya çıxan kimi
+  proqram özü endirib quraşdırır (heç kim qoşulu olmayanda) və yenidən açılır.
 
 VACİB
   • Köhnə SamirBeam (Python, 7.x) açıqdırsa, bu proqram açılmayacaq — eyni anda yalnız biri işləyir.
@@ -34,7 +37,7 @@ YENİ (8.4+): Setup faylı SamirBeam-Setup-<versiya>.exe, masaüstü və menyuda
 --------------------------------------------------------------------------------------------
 SAMIRBEAM — WINDOWS (rewritten in C#)
 
-THE VERSION IS AUTOMATIC: GitHub raises it on every build (8.1, 8.2, 8.3 ...). Nothing to edit by hand.
+VERSION: in app_version.txt, the same as the APK (9.3, 9.4 ...). Both go up together on every update.
 
 NEW: the look and menus are the same as the Python version (7.x)
   • The real SamirBeam logo (window, side rail, tray icon, Setup).
@@ -50,6 +53,9 @@ NEW: the look and menus are the same as the Python version (7.x)
     shared clipboard, Administrator mode (UAC visible remotely), sounds, animations, volume.
   • ☰ menu: incoming files folder, add computer / phone, set up the phone over USB,
     check components (Firewall, shortcut), About, Exit.
+
+UPDATES: ⚙ Settings → "Check for updates". With "Update automatically" on, as soon as a new version is out on GitHub
+  the app downloads and installs it by itself (when no one is connected) and reopens.
 
 IMPORTANT
   • If the old SamirBeam (Python, 7.x) is open, this program won't open — only one runs at a time.

@@ -440,7 +440,7 @@ namespace SamirBeam
         readonly TextBox name, port, inbox;
         readonly List<(string Key, RadioButton Rb)> modes = new List<(string, RadioButton)>();
         readonly Label pwState;
-        readonly CheckBox autostart, tray, clip, admin, fxSounds, fxAnim;
+        readonly CheckBox autostart, tray, clip, admin, fxSounds, fxAnim, autoUpdate;
         readonly TrackBar vol;
         readonly Label volLbl;
         readonly bool adminWas;
@@ -531,6 +531,18 @@ namespace SamirBeam
             box.Controls.Add(vrow);
             Body.Controls.Add(box);
 
+            // updates (GitHub)
+            Body.Controls.Add(Sub(L.T("Yeniləmə:", "Updates:"), 12));
+            var urow = T.Row(T.Panel);
+            var vlbl = T.Label(L.T("Versiya: ", "Version: ") + AppInfo.Version, 10, true);
+            vlbl.Margin = new Padding(0, T.D(4), T.D(12), 0);
+            urow.Controls.Add(vlbl);
+            urow.Controls.Add(T.Button(L.T("Yeniləmələri yoxla", "Check for updates"), () => app.CheckUpdates(true), "dark", 9, true, 10, 3));
+            Body.Controls.Add(urow);
+            autoUpdate = T.Check(L.T("Yeni versiya çıxan kimi avtomatik yenilə (heç kim qoşulu olmayanda)",
+                                     "Update automatically as soon as a new version is out (when no one is connected)"), s.Bool("auto_update", true));
+            Body.Controls.Add(autoUpdate);
+
             var row = ButtonRow(T.Button(L.T("Yadda saxla", "Save"), Save), T.Button(L.T("Ləğv et", "Cancel"), Close, "dark"));
             Body.Controls.Add(row);
             StretchRow(row);
@@ -609,6 +621,7 @@ namespace SamirBeam
             app.Settings.Set("fx_sounds", fxSounds.Checked);
             app.Settings.Set("fx_anim", fxAnim.Checked);
             app.Settings.Set("fx_volume", vol.Value);
+            app.Settings.Set("auto_update", autoUpdate.Checked);
             bool wantAdmin = admin.Checked;
             Close();
             if (wantAdmin != adminWas) app.SetAdminMode(wantAdmin);

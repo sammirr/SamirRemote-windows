@@ -126,7 +126,10 @@ namespace SamirBeam
         readonly NotifyIcon tray;
         readonly ContextMenuStrip trayMenu;
         string trayState = "";
-        readonly System.Windows.Forms.Timer ipTimer;
+        readonly System.Windows.Forms.Timer ipTimer, updateTimer;
+        Updater.Release pendingUpdate;            // found, waiting until no one is connected
+        bool updating;
+        double lastUpdateCheck;
 
         // controls (rebuilt when the language changes)
         Label lblName, lblIp, lblIpHint, lblHost, lblMode, statusbar, statShare, statCount, sw;
@@ -176,6 +179,16 @@ namespace SamirBeam
                 }
             };
             ipTimer.Start();
+
+            // updates: first check 30 s after start, then every 6 hours (an update found waits until no one is connected)
+            updateTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+            updateTimer.Tick += (s, e) =>
+            {
+                updateTimer.Interval = 60000;
+                if (pendingUpdate != null) TryAutoInstall();
+                else if (Settings.Bool("auto_update", true) && Clock.Now() - lastUpdateCheck > 6 * 3600) CheckUpdates(false);
+            };
+            updateTimer.Start();
 
             StartHost();
             RefreshCards();
@@ -1186,6 +1199,120 @@ namespace SamirBeam
             return result;
         }
 
+        // ------------------------------------------------------------ updates (GitHub)
+        /// <summary>manual = from Settings (always answers); otherwise silent unless something new was found.</summary>
+        public void CheckUpdates(bool manual)
+        {
+            if (updating) return;
+            lastUpdateCheck = Clock.Now();
+            if (manual) SetStatus(L.T("Yeniləmə yoxlanılır…", "Checking for updates…"), T.Text);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var rel = Updater.Latest();
+                Post(() =>
+                {
+                    if (rel == null)
+                    {
+                        if (manual)
+                        {
+                            SetStatus(L.T("Yeniləməni yoxlamaq olmadı.", "Couldn't check for updates."), T.Orange);
+                            Ask.Warn(this, L.T("GitHub-a çatmaq olmadı və ya hələ heç bir versiya yayımlanmayıb.\nİnterneti yoxla və bir az sonra yenə yoxla.",
+                                               "Couldn't reach GitHub, or no version has been published yet.\nCheck the internet and try again a bit later."));
+                        }
+                        return;
+                    }
+                    if (!Updater.IsNewer(rel.Version, AppInfo.Version))
+                    {
+                        if (manual)
+                        {
+                            SetStatus(L.T("Ən son versiyadasan", "You're on the latest version") + $" ({AppInfo.Version}).", T.Green);
+                            Ask.Info(this, L.T("Ən son versiyadasan", "You're on the latest version") + $" ({AppInfo.Version}).");
+                        }
+                        return;
+                    }
+                    if (manual)
+                    {
+                        if (Ask.YesNo(this, L.T($"Yeni versiya var: {rel.Version}\nSənin versiyan: {AppInfo.Version}\n\nİndi yeniləyim? (Proqram bağlanıb yeni versiya ilə özü açılacaq, ayarlar və cihazlar qalır.)",
+                                                $"A new version is available: {rel.Version}\nYour version: {AppInfo.Version}\n\nUpdate now? (The app closes and reopens as the new version; settings and devices are kept.)")))
+                            InstallUpdate(rel);
+                        return;
+                    }
+                    if (Settings.Bool("auto_update", true))
+                    {
+                        pendingUpdate = rel;
+                        TryAutoInstall();
+                    }
+                    else
+                        Toast.Pop(L.T("⬆ Yeni versiya: ", "⬆ New version: ") + rel.Version,
+                                  L.T("SamirBeam-un yeni versiyası çıxıb.", "A new version of SamirBeam is out."),
+                                  L.T("Yenilə", "Update"), () => InstallUpdate(rel), 20);
+                });
+            });
+        }
+
+        /// <summary>Automatic update — only while no one is connected (here or to this computer).</summary>
+        void TryAutoInstall()
+        {
+            var rel = pendingUpdate;
+            if (rel == null || updating) return;
+            if (hostSession != null || viewers.Any(v => !v.Closed) || host?.ActiveName != null) return;     // a session is running — later
+            pendingUpdate = null;
+            Notify(L.T("Yeni versiya yüklənir: ", "Downloading the new version: ") + rel.Version);
+            InstallUpdate(rel);
+        }
+
+        void InstallUpdate(Updater.Release rel)
+        {
+            if (updating) return;
+            updating = true;
+            SetStatus(L.T("Yeni versiya endirilir…", "Downloading the new version…"), T.Text);
+            new Thread(() =>
+            {
+                try
+                {
+                    int lastPct = -1;
+                    var path = Updater.Download(rel, (got, total) =>
+                    {
+                        if (total <= 0) return;
+                        int pct = (int)(got * 100 / total);
+                        if (pct == lastPct) return;
+                        lastPct = pct;
+                        Post(() => SetStatus(L.T("Yeni versiya endirilir… ", "Downloading the new version… ") + $"{rel.Version}  {pct}%", T.Text));
+                    });
+                    Post(() => SetStatus(L.T("Quraşdırılır — proqram bir neçə saniyəyə yenidən açılacaq…", "Installing — the app reopens in a few seconds…"), T.Green));
+                    bool started = Updater.RunSetup(path);           // may wait for the UAC answer — not on the UI thread
+                    Post(() =>
+                    {
+                        if (started)
+                        {
+                            var t = new System.Windows.Forms.Timer { Interval = 800 };
+                            t.Tick += (s, e) =>
+                            {
+                                t.Stop();
+                                Quit();
+                            };
+                            t.Start();
+                        }
+                        else
+                        {
+                            updating = false;
+                            SetStatus(L.T("Yeniləmə ləğv edildi (Windows icazə vermədi).", "Update cancelled (Windows didn't allow it)."), T.Orange);
+                        }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    var m = ex.Message;
+                    Log.Error("update: " + m);
+                    Post(() =>
+                    {
+                        updating = false;
+                        SetStatus(L.T("Yeniləmə alınmadı: ", "Update failed: ") + m, T.Accent);
+                    });
+                }
+            }) { IsBackground = true, Name = "update" }.Start();
+        }
+
         // ------------------------------------------------------------ Administrator mode
         public bool AdminModeEnabled()
         {
@@ -1736,6 +1863,7 @@ namespace SamirBeam
             if (disposing)
             {
                 ipTimer?.Dispose();
+                updateTimer?.Dispose();
                 tray.Dispose();
                 trayMenu.Dispose();
             }

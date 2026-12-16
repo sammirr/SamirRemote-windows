@@ -172,6 +172,9 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""SamirBeam"" /SC ON
 Filename: "{sys}\reg.exe"; Parameters: "add ""HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"" /v PromptOnSecureDesktop /t REG_DWORD /d 0 /f"; Flags: runhidden; Tasks: adminmode
 Filename: "{app}\SamirBeam.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Tasks: not adminmode
 Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""SamirBeam"""; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runhidden; Tasks: adminmode
+; automatic update from the program (/SILENT /relaunch=1): start the new version again by itself
+Filename: "{app}\SamirBeam.exe"; Flags: nowait runasoriginaluser; Tasks: not adminmode; Check: Relaunch
+Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""SamirBeam"""; Flags: nowait runhidden; Tasks: adminmode; Check: Relaunch
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam C#"""; Flags: runhidden; RunOnceId: "DelFirewallOld"
@@ -180,6 +183,11 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t = Get-ScheduledTask -TaskName 'SamirBeam' -ErrorAction SilentlyContinue; if ($t -and ($t.Actions | Where-Object {{ $_.Execute -like '*SamirBeam C#*' }})) {{ Unregister-ScheduledTask -TaskName 'SamirBeam' -Confirm:$false; Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name PromptOnSecureDesktop -Value 1 }"""; Flags: runhidden; RunOnceId: "DelAdminTask"
 
 [Code]
+function Relaunch(): Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
 procedure KillApp();
 var
   rc: Integer;
