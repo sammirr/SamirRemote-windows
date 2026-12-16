@@ -1,4 +1,4 @@
-name: Build SamirBeam C# for Windows
+name: Build SamirBeam for Windows (C#)
 
 on:
   push:
@@ -81,13 +81,13 @@ jobs:
           $out = "$env:GITHUB_WORKSPACE\out"
           & $iscc "/DAppVersion=${{ steps.proj.outputs.ver }}" "/DSrcDir=$out" "${{ steps.proj.outputs.dir }}\SamirBeam-Setup.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-Item "$out\SamirBeam-CSharp-Setup-${{ steps.proj.outputs.ver }}.exe" | Format-List Name, Length
+          Get-Item "$out\SamirBeam-Setup-${{ steps.proj.outputs.ver }}.exe" | Format-List Name, Length
 
       - name: Test the Setup (silent install, firewall rule, uninstall)
         shell: pwsh
         run: |
           $ver = '${{ steps.proj.outputs.ver }}'
-          $setup = "$env:GITHUB_WORKSPACE\out\SamirBeam-CSharp-Setup-$ver.exe"
+          $setup = "$env:GITHUB_WORKSPACE\out\SamirBeam-Setup-$ver.exe"
           $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/LANG=en', '/TASKS=desktopicon,firewall', "/LOG=`"$env:RUNNER_TEMP\install.log`"" -PassThru
           $null = $p.Handle
           if (-not $p.WaitForExit(600000)) { throw 'install timed out' }
@@ -95,6 +95,11 @@ jobs:
           $app = Join-Path $env:ProgramFiles 'SamirBeam C#\SamirBeam.exe'
           if (-not (Test-Path $app)) { throw "not installed: $app" }
           Write-Host "installed: $app"
+          # the shortcuts must be named just "SamirBeam" (desktop + Start menu)
+          foreach ($l in @((Join-Path $env:PUBLIC 'Desktop\SamirBeam.lnk'), (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\SamirBeam.lnk'))) {
+            if (-not (Test-Path $l)) { throw "shortcut missing: $l" }
+            Write-Host "shortcut: $l"
+          }
           $rule = (netsh advfirewall firewall show rule name=all verbose) -join "`n"
           if ($rule -notmatch [regex]::Escape($app)) { Write-Host $rule; throw 'firewall rule missing' }
           Write-Host 'firewall rule: OK'
@@ -114,12 +119,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SamirBeam-CSharp-${{ steps.proj.outputs.ver }}
-          path: out/SamirBeam-CSharp-Setup-${{ steps.proj.outputs.ver }}.exe
+          name: SamirBeam-${{ steps.proj.outputs.ver }}
+          path: out/SamirBeam-Setup-${{ steps.proj.outputs.ver }}.exe
 
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: csharp-v${{ steps.proj.outputs.ver }}
-          name: SamirBeam C# ${{ steps.proj.outputs.ver }} (Windows)
-          files: out/SamirBeam-CSharp-Setup-${{ steps.proj.outputs.ver }}.exe
+          tag_name: v${{ steps.proj.outputs.ver }}
+          name: SamirBeam ${{ steps.proj.outputs.ver }} (Windows)
+          files: out/SamirBeam-Setup-${{ steps.proj.outputs.ver }}.exe
