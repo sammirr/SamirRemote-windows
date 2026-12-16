@@ -105,11 +105,12 @@ namespace SamirBeam
     sealed class PasswordDialog : DarkDialog
     {
         readonly TextBox e;
-        readonly CheckBox remember;
+        readonly CheckBox remember, trust;
         public string Password;
-        public bool Remember;
+        public bool Remember, Trust;
 
-        public PasswordDialog(string target, string error) : base(AppInfo.Name)
+        /// <summary>canTrust: the other side supports trusted devices → offer "remember this device".</summary>
+        public PasswordDialog(string target, string error, bool canTrust = false) : base(AppInfo.Name)
         {
             TopMost = true;                       // may open while the main window is hidden next to the clock
             var h = T.Label($"{target} — " + L.T("qoşulma", "connect"), 12, true);
@@ -124,6 +125,13 @@ namespace SamirBeam
             Body.Controls.Add(e);
             remember = T.Check(L.T("Şifrəni yadda saxla", "Remember password"), false);
             Body.Controls.Add(remember);
+            if (canTrust)
+            {
+                trust = T.Check(L.T("Bu cihaza etibar etsin (növbəti dəfə şifrəsiz qoşul)",
+                                    "Trust this device there (connect without a password next time)"), false);
+                trust.Margin = new Padding(0, T.D(4), 0, 0);
+                Body.Controls.Add(trust);
+            }
             var row = ButtonRow(T.Button(L.T("Qoşul", "Connect"), Ok), T.Button(L.T("Ləğv et", "Cancel"), Close, "dark"));
             Body.Controls.Add(row);
             StretchRow(row);
@@ -143,6 +151,7 @@ namespace SamirBeam
             if (e.Text.Length == 0) return;
             Password = e.Text;
             Remember = remember.Checked;
+            Trust = trust != null && trust.Checked;
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -220,13 +229,14 @@ namespace SamirBeam
     sealed class ApprovalDialog : DarkDialog
     {
         public const int Timeout = 30;
-        readonly Action<bool> onResult;
+        readonly Action<bool, bool> onResult;     // (allowed, trust this device)
         readonly Label timer;
+        readonly CheckBox trustBox;
         readonly System.Windows.Forms.Timer tick;
         int left = Timeout;
         bool done;
 
-        public ApprovalDialog(string name, string ip, Action<bool> onResult)
+        public ApprovalDialog(string name, string ip, bool canTrust, Action<bool, bool> onResult)
             : base($"{AppInfo.Name} — " + L.T("qoşulma istəyi", "connection request"))
         {
             this.onResult = onResult;
@@ -243,6 +253,13 @@ namespace SamirBeam
             timer = T.Label("", 9, false, T.Muted);
             timer.Margin = new Padding(0, T.D(8), 0, 0);
             Body.Controls.Add(timer);
+            if (canTrust)
+            {
+                trustBox = T.Check(L.T("Bu cihaza etibar et (növbəti dəfə şifrəsiz və icazəsiz qoşulsun)",
+                                       "Trust this device (next time it connects without password or approval)"), false);
+                trustBox.Margin = new Padding(0, T.D(10), 0, 0);
+                Body.Controls.Add(trustBox);
+            }
             var row = ButtonRow(T.Button(L.T("İcazə ver", "Allow"), () => Finish(true), "green"),
                                 T.Button(L.T("Rədd et", "Deny"), () => Finish(false)));
             Body.Controls.Add(row);
@@ -276,7 +293,9 @@ namespace SamirBeam
             if (done) return;
             done = true;
             tick.Stop();
-            try { onResult(ok); } catch { }
+            bool trust = false;
+            try { trust = ok && trustBox != null && trustBox.Checked; } catch { }
+            try { onResult(ok, trust); } catch { }
             try
             {
                 BeginInvoke(new Action(() =>
@@ -463,13 +482,186 @@ namespace SamirBeam
         }
     }
 
+    // ---------------------------------------------------------------- trusted devices
+    /// <summary>The devices that connect to THIS computer without password/approval, and the options for them.
+    /// Every change is saved at once.</summary>
+    sealed class TrustedDialog : DarkDialog
+    {
+        readonly Settings st;
+        readonly FlowLayoutPanel list;
+        readonly CheckBox enabled, skipAsk;
+        readonly ComboBox days;
+        static readonly int[] DayValues = { 0, 30, 90 };
+
+        public static void Run(Form parent, Settings st)
+        {
+            using var d = new TrustedDialog(st);
+            T.Center(d, parent);
+            d.ShowDialog(parent);
+        }
+
+        TrustedDialog(Settings st) : base($"{AppInfo.Name} — " + L.T("Etibarlı cihazlar", "Trusted devices"))
+        {
+            this.st = st;
+            Body.Controls.Add(T.Label(L.T("Etibarlı cihazlar", "Trusted devices"), 14, true));
+            var info = T.Label(L.T("Etibarlı cihaz bu kompüterə şifrə yazmadan qoşulur. Cihaz bu siyahıya iki yolla düşür:\n" +
+                                   "• \"İcazə ver\" pəncərəsində \"Bu cihaza etibar et\" işarələnəndə;\n" +
+                                   "• qarşı tərəf şifrəni düz yazıb \"Bu cihaza etibar etsin\" seçəndə.\n" +
+                                   "Hər cihazın öz gizli açarı var — şifrə yadda saxlanmır. Sildiyin cihaz yenə şifrə soruşur.",
+                                   "A trusted device connects to this computer without typing the password. A device gets on this list:\n" +
+                                   "• when \"Trust this device\" is ticked in the \"Allow\" window;\n" +
+                                   "• when the other side types the right password and chooses \"Trust this device\".\n" +
+                                   "Every device has its own secret key — no password is stored. A removed device asks for the password again."),
+                               9, false, T.Muted);
+            info.MaximumSize = new Size(T.D(540), 0);
+            info.Margin = new Padding(0, T.D(4), 0, T.D(8));
+            Body.Controls.Add(info);
+
+            enabled = T.Check(L.T("Etibarlı cihazlara icazə ver (şifrəsiz qoşulsunlar)", "Allow trusted devices (they connect without the password)"),
+                              st.TrustEnabled);
+            Body.Controls.Add(enabled);
+            skipAsk = T.Check(L.T("\"İcazə ver\" də soruşulmasın (qayda \"təsdiq\" olanda belə)",
+                                  "Don't ask \"Allow\" either (even when the mode includes approval)"), st.TrustSkipAsk);
+            Body.Controls.Add(skipAsk);
+
+            var drow = T.Row(T.Panel);
+            drow.Margin = new Padding(0, T.D(6), 0, 0);
+            var dl = T.Label(L.T("Etibar müddəti:", "Trust lasts:"), 9, false, T.Muted);
+            dl.Margin = new Padding(0, T.D(5), T.D(8), 0);
+            drow.Controls.Add(dl);
+            days = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = T.Card, ForeColor = T.Text,
+                Font = T.F(9.5f), Width = T.D(170),
+            };
+            days.Items.AddRange(new object[] { L.T("Heç vaxt bitməsin", "Never expires"), L.T("30 gün", "30 days"), L.T("90 gün", "90 days") });
+            int cur = Array.IndexOf(DayValues, st.TrustDays);
+            days.SelectedIndex = cur < 0 ? 0 : cur;
+            drow.Controls.Add(days);
+            Body.Controls.Add(drow);
+            var dnote = T.Label(L.T("Müddət cihazın əlavə edildiyi gündən sayılır.", "Counted from the day the device was added."), 8.5f, false, T.Muted);
+            dnote.Margin = new Padding(0, T.D(2), 0, 0);
+            Body.Controls.Add(dnote);
+            skipAsk.Enabled = days.Enabled = enabled.Checked;
+
+            var lh = T.Label(L.T("Siyahı:", "List:"), 9, false, T.Muted);
+            lh.Margin = new Padding(0, T.D(12), 0, T.D(4));
+            Body.Controls.Add(lh);
+            list = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = T.Card,
+                Width = T.D(540), Height = T.D(60), Padding = new Padding(T.D(6)),
+            };
+            Body.Controls.Add(list);
+
+            var row = ButtonRow(T.Button(L.T("Bağla", "Close"), Close),
+                                T.Button(L.T("Hamısını sil", "Remove all"), RemoveAll, "dark"));
+            Body.Controls.Add(row);
+            StretchRow(row);
+
+            // handlers last — every field exists now
+            enabled.CheckedChanged += (s, e) =>
+            {
+                st.Set("trust_enabled", enabled.Checked);
+                skipAsk.Enabled = days.Enabled = enabled.Checked;
+            };
+            skipAsk.CheckedChanged += (s, e) => st.Set("trust_skip_ask", skipAsk.Checked);
+            days.SelectedIndexChanged += (s, e) =>
+            {
+                if (days.SelectedIndex >= 0) st.Set("trust_days", DayValues[days.SelectedIndex]);
+                Fill();
+            };
+            st.Trust.Changed += OnStoreChanged;
+            FormClosed += (s, e) => st.Trust.Changed -= OnStoreChanged;
+            Fill();
+        }
+
+        void OnStoreChanged()
+        {
+            // the store can change from a network thread (a device was just added)
+            try
+            {
+                if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => { if (!IsDisposed) Fill(); }));
+            }
+            catch { }
+        }
+
+        void Fill()
+        {
+            list.SuspendLayout();
+            foreach (Control c in list.Controls.Cast<Control>().ToList())
+            {
+                list.Controls.Remove(c);
+                c.Dispose();
+            }
+            var items = st.Trust.List();
+            int rowH = T.D(46);
+            if (items.Count == 0)
+            {
+                var none = T.Label(L.T("Hələ etibarlı cihaz yoxdur.", "No trusted devices yet."), 9.5f, false, T.Muted, T.Card);
+                none.Margin = new Padding(T.D(4), T.D(8), 0, 0);
+                list.Controls.Add(none);
+            }
+            int trustDays = st.TrustDays;
+            foreach (var d in items)
+            {
+                var r = new Panel { Width = T.D(510), Height = rowH, BackColor = T.Card, Margin = new Padding(0, 0, 0, T.D(2)) };
+                var icon = d.Kind == "phone" ? "📱" : "🖥";
+                var title = T.Label($"{icon}  {d.Name}", 10, true, T.Text, T.Card);
+                title.AutoSize = false;
+                title.AutoEllipsis = true;
+                title.Location = new Point(T.D(4), T.D(3));
+                title.Size = new Size(T.D(400), T.D(20));
+                string exp;
+                if (TrustStore.Expired(d, trustDays)) exp = L.T("müddəti bitib", "expired");
+                else if (trustDays > 0)
+                {
+                    int left = Math.Max(1, (int)Math.Ceiling((d.Added + trustDays * 86400.0 - Fmt.UnixNow()) / 86400.0));
+                    exp = L.T($"{left} gün qalıb", $"{left} days left");
+                }
+                else exp = L.T("müddətsiz", "no expiry");
+                var sub = T.Label((string.IsNullOrEmpty(d.Ip) ? "" : d.Ip + "  ·  ") + L.T("son qoşulma: ", "last connected: ") + Fmt.Ago(d.Last) +
+                                  "  ·  " + exp, 8.5f, false, T.Muted, T.Card);
+                sub.AutoSize = false;
+                sub.AutoEllipsis = true;
+                sub.Location = new Point(T.D(4), T.D(24));
+                sub.Size = new Size(T.D(400), T.D(18));
+                var id = d.Id;
+                var name = d.Name;
+                var del = T.Button(L.T("Sil", "Remove"), () =>
+                {
+                    if (Ask.YesNo(this, L.T($"\"{name}\" etibarlı cihazlardan silinsin?\nNövbəti dəfə şifrə soruşulacaq.",
+                                            $"Remove \"{name}\" from the trusted devices?\nIt will be asked for the password next time.")))
+                        st.Trust.Remove(id);
+                }, "red", 9, true, 10, 3);
+                var ps = del.PreferredSize;
+                del.Location = new Point(r.Width - ps.Width - T.D(6), Math.Max(0, (rowH - ps.Height) / 2));
+                r.Controls.Add(title);
+                r.Controls.Add(sub);
+                r.Controls.Add(del);
+                list.Controls.Add(r);
+            }
+            int shown = Math.Max(1, Math.Min(items.Count, 6));
+            list.Height = shown * (rowH + T.D(2)) + T.D(14);
+            list.ResumeLayout();
+        }
+
+        void RemoveAll()
+        {
+            if (st.Trust.Count == 0) return;
+            if (Ask.YesNo(this, L.T("Bütün etibarlı cihazlar silinsin? Hamısı yenə şifrə soruşacaq.",
+                                    "Remove all trusted devices? All of them will be asked for the password again.")))
+                st.Trust.Clear();
+        }
+    }
+
     // ---------------------------------------------------------------- settings
     sealed class SettingsDialog : DarkDialog
     {
         readonly MainForm app;
         readonly TextBox name, port, inbox;
         readonly List<(string Key, RadioButton Rb)> modes = new List<(string, RadioButton)>();
-        readonly Label pwState;
+        readonly Label pwState, trustState;
         readonly CheckBox autostart, tray, clip, admin, fxSounds, fxAnim, autoUpdate;
         readonly TrackBar vol;
         readonly Label volLbl;
@@ -502,6 +694,20 @@ namespace SamirBeam
             pwRow.Controls.Add(T.Button(L.T("Şifrəni dəyiş", "Change password"), ChangePw, "dark", 9, true, 10, 3));
             Body.Controls.Add(pwRow);
             RefreshPw();
+
+            // trusted devices: one compact row — the options and the list are in their own window
+            var trRow = T.Row(T.Panel);
+            trRow.Margin = new Padding(0, T.D(8), 0, 0);
+            trustState = T.Label("", 9);
+            trustState.Margin = new Padding(0, T.D(4), T.D(16), 0);
+            trRow.Controls.Add(trustState);
+            trRow.Controls.Add(T.Button(L.T("Etibarlı cihazlar…", "Trusted devices…"), () =>
+            {
+                TrustedDialog.Run(this, app.Settings);
+                RefreshTrust();
+            }, "dark", 9, true, 10, 3));
+            Body.Controls.Add(trRow);
+            RefreshTrust();
 
             Body.Controls.Add(Sub("Port:", 12));
             port = T.Entry(8);
@@ -586,6 +792,15 @@ namespace SamirBeam
             var l = T.Label(text, 9, false, T.Muted);
             l.Margin = new Padding(0, T.D(top), 0, T.D(2));
             return l;
+        }
+
+        void RefreshTrust()
+        {
+            var st = app.Settings;
+            int n = st.Trust.Count;
+            trustState.Text = !st.TrustEnabled ? L.T("Etibarlı cihazlar: söndürülüb", "Trusted devices: off")
+                                               : L.T($"Etibarlı cihazlar: {n}", $"Trusted devices: {n}");
+            trustState.ForeColor = st.TrustEnabled && n > 0 ? T.Green : T.Muted;
         }
 
         void TestSound()

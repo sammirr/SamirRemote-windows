@@ -18,6 +18,10 @@ YENİ: görünüş və menyular Python versiyası (7.x) ilə eynidir
   • ☰ menyu: gələn fayllar qovluğu, kompüter / telefon əlavə et, telefonu USB ilə avtomatik qur,
     komponentləri yoxla (Firewall, qısayol), Haqqında, Çıxış.
 
+ETİBARLI CİHAZLAR (10.2): ⚙ Ayarlar → "Etibarlı cihazlar…". Etibarlı cihaz şifrəsiz (və istəsən "İcazə ver"siz)
+  qoşulur. Cihaz siyahıya "İcazə ver" pəncərəsindəki "Bu cihaza etibar et" və ya qoşulan tərəfin şifrə pəncərəsindəki
+  "Bu cihaza etibar etsin" ilə düşür. Hər cihazın öz açarı var (şifrə saxlanmır); müddət: heç vaxt / 30 / 90 gün.
+
 YENİLƏMƏ: ⚙ Ayarlar → "Yeniləmələri yoxla". "Avtomatik yenilə" açıqdırsa, GitHub-da yeni versiya çıxan kimi
   proqram özü endirib quraşdırır (heç kim qoşulu olmayanda) və yenidən açılır.
 

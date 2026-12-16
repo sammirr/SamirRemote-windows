@@ -17,6 +17,12 @@ namespace SamirBeam
         public string Name;
         public string Inbox;
         public bool TlsRequired;
+        // trusted devices (Trust.cs)
+        public TrustStore Trust;          // null = feature off (e.g. tests without a store)
+        public bool TrustEnabled;
+        public bool TrustSkipAsk;         // a trusted device doesn't wait for "Allow" either
+        public int TrustDays;             // 0 = never expires
+        public string Hid;                // this computer's device id
     }
 
     sealed class Settings
@@ -25,6 +31,7 @@ namespace SamirBeam
         readonly object lk = new object();
         readonly JsonObject data;
         HostSettings cache;
+        public readonly TrustStore Trust = new TrustStore(TrustStore.DefaultPath);
 
         public Settings()
         {
@@ -95,6 +102,9 @@ namespace SamirBeam
         public bool TrayOnClose => Bool("tray_on_close", true);
         public bool TlsRequired => Bool("tls_required", false);
         public string Lang => Str("lang", "en") == "az" ? "az" : "en";
+        public bool TrustEnabled => Bool("trust_enabled", true);
+        public bool TrustSkipAsk => Bool("trust_skip_ask", true);
+        public int TrustDays => Math.Max(0, Int("trust_days", 0));
 
         public string DisplayName
         {
@@ -151,9 +161,24 @@ namespace SamirBeam
                         Name = DisplayNameUnlocked(),
                         Inbox = InboxUnlocked(),
                         TlsRequired = J.Bool(data, "tls_required", false),
+                        Trust = Trust,
+                        TrustEnabled = !data.ContainsKey("trust_enabled") || J.Bool(data, "trust_enabled", true),
+                        TrustSkipAsk = !data.ContainsKey("trust_skip_ask") || J.Bool(data, "trust_skip_ask", true),
+                        TrustDays = Math.Max(0, (int)J.Long(data, "trust_days", 0)),
+                        Hid = HidSafe(),
                     };
                 }
                 return cache;
+            }
+        }
+
+        static string HidSafe()
+        {
+            try { return DeviceIdentity.Id; }
+            catch (Exception ex)
+            {
+                Log.Error("device key: " + ex.Message);
+                return null;                       // no key → trusted devices off for this run
             }
         }
 

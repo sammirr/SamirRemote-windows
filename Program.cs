@@ -113,7 +113,13 @@ namespace SamirBeam
             }
             public void SessionStarted(string name, string ip) => W($"session started: {name} {ip}");
             public void SessionEnded(string name) => W($"session ended: {name}");
-            public bool AskApproval(string name, string ip) { W($"approval asked: {name} {ip} → allow"); return true; }
+            public bool AskApproval(string name, string ip, bool canTrust, out bool trust)
+            {
+                trust = canTrust;                    // the test also checks "Trust this device" in the approval window
+                W($"approval asked: {name} {ip} → allow, trust={trust}");
+                return true;
+            }
+            public void TrustedConnected(string name) => W($"trusted device connected: {name}");
             public void Clipboard(string text) => W($"clipboard: {text}");
             public void FilesReceived(string folder, int count, List<string> errors) => W($"files: {count} → {folder}; errors: {errors.Count}");
             public void Log(string msg) => W(msg);
@@ -127,12 +133,17 @@ namespace SamirBeam
             string mode = args.Length > 4 ? args[4] : AppInfo.ModePassword;
             Directory.CreateDirectory(inbox);
             var salt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
+            var baseDir = Path.GetDirectoryName(Path.GetFullPath(inbox)) ?? ".";
+            var trustPath = Path.Combine(baseDir, "testhost-trusted.json");
+            try { File.Delete(trustPath); } catch { }
             var hs = new HostSettings
             {
                 Mode = mode, Salt = salt, Key = Auth.DeriveKey(password, salt),
                 Name = "SamirBeam-CS-Test", Inbox = inbox, TlsRequired = false,
+                Trust = new TrustStore(trustPath), TrustEnabled = true, TrustSkipAsk = true, TrustDays = 0,
+                Hid = Hex.Of(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)),
             };
-            var logPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(inbox)) ?? ".", "testhost.log");
+            var logPath = Path.Combine(baseDir, "testhost.log");
             var host = new HostServer(() => hs, new Cb(logPath), port);
             host.Start();
             File.AppendAllText(logPath, $"listening on {port}, version {AppInfo.Version}{Environment.NewLine}");

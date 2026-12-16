@@ -13,7 +13,9 @@ namespace SamirBeam
     {
         void SessionStarted(string name, string ip);
         void SessionEnded(string name);
-        bool AskApproval(string name, string ip);        // called on a network thread; blocks until answered
+        // called on a network thread; blocks until answered. canTrust: offer "Trust this device" (trust = ticked)
+        bool AskApproval(string name, string ip, bool canTrust, out bool trust);
+        void TrustedConnected(string name) { }           // a trusted device connected without password/approval
         void Clipboard(string text);
         void FilesReceived(string folder, int count, List<string> errors);
         void Log(string msg);
@@ -248,11 +250,18 @@ namespace SamirBeam
                 bool ask = mode == AppInfo.ModeAsk || mode == AppInfo.ModeBoth;
                 var nonce = RandomNumberGenerator.GetBytes(32);
                 var salt = st.Salt ?? Array.Empty<byte>();
-                ch.Send('N', new JsonObject
+                bool trustOn = st.TrustEnabled && st.Trust != null && !string.IsNullOrEmpty(st.Hid);
+                var hello = new JsonObject
                 {
                     ["v"] = AppInfo.ProtoVersion, ["nonce"] = Hex.Of(nonce), ["salt"] = Hex.Of(salt),
                     ["need_pw"] = needPw, ["ask"] = ask, ["name"] = st.Name,
-                });
+                };
+                if (trustOn)
+                {
+                    hello["trust"] = true;              // trusted devices (Trust.cs) — old clients ignore it
+                    hello["hid"] = st.Hid;
+                }
+                ch.Send('N', hello);
                 var (kind, data) = ch.Recv();
                 if (kind == 'P')                      // live status check
                 {
@@ -275,8 +284,20 @@ namespace SamirBeam
                     ch.Send('X', Err("blocked", L.T("Çox səhv cəhd edildi. 5 dəqiqə sonra yenidən yoxla.", "Too many wrong attempts. Try again in 5 minutes.")));
                     return;
                 }
-                if (needPw)
+                var trust = trustOn ? TrustCheck.Evaluate(req, Hex.Of(nonce), st.Hid, st.Trust, st.TrustDays) : new TrustCheck();
+                bool pwChecked = false;
+                if (needPw && !trust.Trusted && trust.TriedTrustOnly)
                 {
+                    // "I'm trusted" without a password, but this computer doesn't trust it (removed / expired /
+                    // trust turned off): not a wrong password — the client asks the password now
+                    cb.Log($"Not a trusted device (any more): {clientName} ({ip})");
+                    ch.Send('X', Err("trust_revoked", L.T("Bu cihaz artıq etibarlı deyil — şifrə ilə qoşul.",
+                                                          "This device is no longer trusted — connect with the password.")));
+                    return;
+                }
+                if (needPw && !trust.Trusted)
+                {
+                    pwChecked = true;
                     if (st.Key == null)
                     {
                         ch.Send('X', Err("no_pw", L.T("Bu kompüterdə hələ şifrə təyin edilməyib.", "No password has been set on this computer yet.")));
@@ -297,16 +318,28 @@ namespace SamirBeam
                     ch.Send('X', Err("busy", Busy));
                     return;
                 }
-                if (ask)
+                bool trustNow = false;
+                bool viaTrust = trust.Trusted;               // came in as an already trusted device
+                if (ask && !(trust.Trusted && st.TrustSkipAsk))
                 {
                     ch.Send('Q', new JsonObject());
-                    if (!cb.AskApproval(clientName, ip))
+                    if (!cb.AskApproval(clientName, ip, trust.Valid && !trust.Trusted, out bool trustIt))
                     {
                         cb.Log($"Rejected: {clientName} ({ip})");
                         ch.Send('X', Err("rejected", L.T("Qarşı tərəf qoşulmanı rədd etdi.", "The other side declined the connection.")));
                         return;
                     }
+                    trustNow = trustIt;
                 }
+                // remember the device: ticked in "Allow", or the client asked for it AND proved the password
+                if (trust.Valid && !trust.Trusted && (trustNow || (trust.Requested && pwChecked)))
+                {
+                    st.Trust.Add(trust.DevId, trust.PubHex, clientName, trust.Kind, ip);
+                    trust.Trusted = true;
+                    cb.Log($"Trusted device added: {clientName} ({ip})");
+                }
+                else if (trust.Trusted)
+                    st.Trust.Touch(trust.DevId, clientName, ip);
                 Session sess;
                 lock (SessionLock)
                 {
@@ -315,7 +348,7 @@ namespace SamirBeam
                         ch.Send('X', Err("busy", Busy));
                         return;
                     }
-                    sess = new Session(this, ch, clientName, ip, st.Inbox);
+                    sess = new Session(this, ch, clientName, ip, st.Inbox) { Trusted = trust.Trusted, ViaTrust = viaTrust };
                     session = sess;
                 }
                 ch.SetReadTimeout(0);
@@ -346,6 +379,8 @@ namespace SamirBeam
         readonly string inbox;
         public volatile bool Alive = true;
         public volatile bool Kicked, Evicted;
+        public bool Trusted;                 // the client is trusted now (told to the client in "H")
+        public bool ViaTrust;                // it connected without password/approval because it was trusted
         volatile bool idleTimeout;
         Exception endReason;
         readonly double startedAt = Clock.Now();
@@ -395,6 +430,7 @@ namespace SamirBeam
         public void Run()
         {
             srv.Cb.SessionStarted(Name, Ip);
+            if (ViaTrust) srv.Cb.TrustedConnected(Name);
             srv.Cb.Log($"Connected: {Name} ({Ip})");
             try
             {
@@ -452,6 +488,7 @@ namespace SamirBeam
             return new JsonObject
             {
                 ["monitors"] = mons, ["monitor"] = monIndex, ["w"] = cur.Width, ["h"] = cur.Height, ["name"] = srv.Settings.Name,
+                ["trusted"] = Trusted,
             };
         }
 

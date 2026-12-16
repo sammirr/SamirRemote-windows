@@ -162,6 +162,8 @@ namespace SamirBeam
                                       $"The other {devEn} only accepts encrypted (TLS) connections. Update your app."),
                 "old_client" => L.T("Sənin SamirBeam-un köhnədir — öz proqramını yenilə.", "Your SamirBeam is outdated — update it."),
                 "kicked" => L.T("Qarşı tərəf bağlantını kəsdi.", "The other side ended the connection."),
+                "trust_revoked" => L.T("Bu cihaz qarşıda artıq etibarlı deyil — şifrə ilə qoşul.",
+                                       "This device is no longer trusted there — connect with the password."),
                 _ => null,
             };
             if (msg != null) return new ConnectError(code, msg);
@@ -175,7 +177,7 @@ namespace SamirBeam
             {
                 var code = ce.Code ?? "";
                 if (code == "old_client" || code == "proto") return "old";
-                if (code == "bad_pw" || code == "no_pw") return "password";
+                if (code == "bad_pw" || code == "no_pw" || code == "trust_revoked") return "password";
                 if (code is "busy" or "rejected" or "blocked" or "tls_required" or "locked") return code;
                 return "other";
             }
@@ -436,6 +438,10 @@ namespace SamirBeam
         long rxBytes;
         public long RxBytes => Interlocked.Read(ref rxBytes);
         public string LastPw;                      // memory only: for automatic reconnect
+        // trusted devices (Trust.cs)
+        public bool TrustFirst;                    // this device was trusted there: try without a password first
+        public bool TrustRequest;                  // "remember this device" ticked in the password window
+        public bool Trusted => J.Bool(Info, "trusted");      // the host trusts this device now
         public string Kicked;                      // the remote ended the session on purpose (X)
         public Exception EndError;
         public volatile string StallReason;       // "dead" / "stalled"
@@ -485,7 +491,9 @@ namespace SamirBeam
                 if (J.Long(Hello, "v", 1) < AppInfo.ProtoVersion)
                     throw new ConnectError("proto", L.T("Qarşı tərəfdə köhnə versiya var. Onu da yenilə.", "The other side has an old version. Update it too."));
                 string mac = "";
-                if (J.Bool(Hello, "need_pw"))
+                bool hostTrust = J.Bool(Hello, "trust") && !string.IsNullOrEmpty(J.Str(Hello, "hid", null));
+                bool trustOnly = hostTrust && TrustFirst;          // trusted there → no password window
+                if (J.Bool(Hello, "need_pw") && !trustOnly)
                 {
                     c.SetReadTimeout(0);
                     var pw = getPassword(Hello);
@@ -495,11 +503,27 @@ namespace SamirBeam
                     mac = Auth.Mac(key, Hex.Parse(J.Str(Hello, "nonce", "")) ?? Array.Empty<byte>());
                 }
                 c.SetReadTimeout((int)(timeout * 1000));
-                c.Send('A', new JsonObject
+                var auth = new JsonObject
                 {
                     ["mac"] = mac, ["name"] = clientName, ["v"] = AppInfo.ProtoVersion,
                     ["dec"] = new JsonArray((JsonNode)"jpeg"),
-                });
+                };
+                if (hostTrust)
+                {
+                    try
+                    {
+                        auth["dpub"] = Hex.Of(DeviceIdentity.Public);
+                        auth["dsig"] = Hex.Of(DeviceIdentity.Sign(TrustProto.Message(J.Str(Hello, "nonce", ""), J.Str(Hello, "hid", ""))));
+                        auth["dkind"] = "pc";
+                        if (TrustRequest) auth["trust_req"] = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error("device key: " + ex.Message);          // no key → just the password
+                        if (trustOnly) throw new ConnectError("trust_revoked", L.T("Cihaz açarı oxunmadı — şifrə ilə qoşul.", "The device key couldn't be read — connect with the password."));
+                    }
+                }
+                c.Send('A', auth);
                 (kind, data) = c.Recv();
                 if (kind == 'Q')
                 {

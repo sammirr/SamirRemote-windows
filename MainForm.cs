@@ -1172,17 +1172,18 @@ namespace SamirBeam
             Toast.Pop(L.T("📥 Fayl qəbul edildi", "📥 File received"), text, L.T("Qovluğu aç", "Open folder"), () => WinUtil.OpenFolder(folder));
         });
 
-        bool IHostCallbacks.AskApproval(string name, string ip)
+        bool IHostCallbacks.AskApproval(string name, string ip, bool canTrust, out bool trust)
         {
-            using var done = new ManualResetEventSlim(false);
-            bool result = false;
+            var done = new ManualResetEventSlim(false);      // not disposed: a late answer must not hit a disposed event
+            bool result = false, trustIt = false;
             Post(() =>
             {
                 try
                 {
-                    var d = new ApprovalDialog(name, ip, ok =>
+                    var d = new ApprovalDialog(name, ip, canTrust, (ok, tr) =>
                     {
                         result = ok;
+                        trustIt = tr;
                         try { done.Set(); } catch { }
                     });
                     T.Center(d);
@@ -1195,9 +1196,13 @@ namespace SamirBeam
                     try { done.Set(); } catch { }
                 }
             });
-            done.Wait(TimeSpan.FromSeconds(ApprovalDialog.Timeout + 10));
-            return result;
+            bool answered = done.Wait(TimeSpan.FromSeconds(ApprovalDialog.Timeout + 10));
+            trust = answered && result && trustIt;
+            return answered && result;
         }
+
+        void IHostCallbacks.TrustedConnected(string name) =>
+            Post(() => Notify($"{name} " + L.T("etibarlı cihaz kimi qoşuldu (şifrəsiz).", "connected as a trusted device (no password).")));
 
         // ------------------------------------------------------------ updates (GitHub)
         /// <summary>manual = from Settings (always answers); otherwise silent unless something new was found.</summary>
@@ -1512,11 +1517,12 @@ namespace SamirBeam
             bool? remember = null;
             string error = null;
             int attempt = 0;
+            bool trustFirst = item?.Trusted ?? false;       // that side trusts this computer → no password window
             while (true)
             {
                 attempt++;
                 var bridge = new Bridge(this);
-                var sess = new ClientSession(host, port, bridge, Settings.Bool("use_tls", true));
+                var sess = new ClientSession(host, port, bridge, Settings.Bool("use_tls", true)) { TrustFirst = trustFirst };
                 bridge.Sess = sess;
                 int at = attempt;
                 try
@@ -1528,15 +1534,17 @@ namespace SamirBeam
                             pw = saved;
                             return saved;
                         }
+                        bool canTrust = J.Bool(hello, "trust") && !string.IsNullOrEmpty(J.Str(hello, "hid", null));
                         var r = AskBlocking(() =>
                         {
-                            using var d = new PasswordDialog(label, error);
+                            using var d = new PasswordDialog(label, error, canTrust);
                             T.Center(d, this);
-                            return d.ShowDialog(Visible ? this : null) == DialogResult.OK ? (d.Password, d.Remember) : ((string, bool)?)null;
+                            return d.ShowDialog(Visible ? this : null) == DialogResult.OK ? (d.Password, d.Remember, d.Trust) : ((string, bool, bool)?)null;
                         });
                         if (r == null) return null;
                         pw = r.Value.Item1;
                         remember = r.Value.Item2;
+                        sess.TrustRequest = r.Value.Item3;
                         return pw;
                     }, Settings.DisplayName, () => Post(() => SetStatus($"{label}: " + L.T("qarşı tərəfin \"İcazə ver\" basması gözlənilir…",
                                                                                          "waiting for the other side to press \"Allow\"…"), T.Orange)));
@@ -1548,6 +1556,19 @@ namespace SamirBeam
                 }
                 catch (ConnectError ex)
                 {
+                    if (ex.Code == "trust_revoked" && trustFirst)
+                    {
+                        // that side doesn't trust this computer any more → forget it and ask the password
+                        trustFirst = false;
+                        if (item != null)
+                        {
+                            Store.Update(item.Id, new JsonObject { ["trusted"] = false });
+                            item = Store.Get(item.Id) ?? item;
+                        }
+                        error = L.T("Bu cihaz artıq etibarlı deyil — şifrəni yaz.", "This device is no longer trusted — type the password.");
+                        attempt--;                            // not a wrong password
+                        continue;
+                    }
                     if (ex.Code == "bad_pw" && attempt < 5)
                     {
                         if (saved != null && attempt == 1 && item != null)
@@ -1607,6 +1628,7 @@ namespace SamirBeam
                 item = Store.Add("pc", host, port, string.IsNullOrEmpty(name) ? host : name);
             }
             item = Store.Touch(item.Id, pw, remember) ?? item;
+            if (item.Trusted != sess.Trusted) item = Store.Update(item.Id, new JsonObject { ["trusted"] = sess.Trusted }) ?? item;
             if (sess.IsPhone && item.Os != "android") item = Store.Update(item.Id, new JsonObject { ["os"] = "android" }) ?? item;
             else if (!sess.IsPhone && item.Os == null) item = Store.Update(item.Id, new JsonObject { ["os"] = "windows" }) ?? item;
             SetStatus(L.T("Qoşuldu: ", "Connected: ") + item.Name, T.Green);
@@ -1656,17 +1678,26 @@ namespace SamirBeam
             const int MaxTries = 15;
             int tries = 0;
             string lastKey = null;
-            var stopCodes = new HashSet<string> { "bad_pw", "old_client", "locked", "rejected", "no_pw", "tls_required", "blocked" };
+            bool trustFirst = (item?.Trusted ?? false) || v.Sess.Trusted;
+            var stopCodes = new HashSet<string> { "bad_pw", "old_client", "locked", "rejected", "no_pw", "tls_required", "blocked", "trust_revoked" };
             while (tries < MaxTries)
             {
                 if (v.Closed) return;
                 tries++;
                 var bridge = new Bridge(this);
-                var sess = new ClientSession(host, port, bridge, Settings.Bool("use_tls", true));
+                var sess = new ClientSession(host, port, bridge, Settings.Bool("use_tls", true)) { TrustFirst = trustFirst };
                 bridge.Sess = sess;
                 try
                 {
                     sess.Open(hello => saved, Settings.DisplayName);
+                }
+                catch (ConnectError ce) when (ce.Code == "trust_revoked" && trustFirst)
+                {
+                    trustFirst = false;                   // no longer trusted there
+                    if (item != null) Store.Update(item.Id, new JsonObject { ["trusted"] = false });
+                    if (saved != null) continue;          // try the password right away
+                    lastKey = "password";
+                    break;
                 }
                 catch (CancelledException)
                 {
@@ -1695,6 +1726,7 @@ namespace SamirBeam
                     if (it != null && Store.Get(it.Id) != null)
                     {
                         it = Store.Touch(it.Id) ?? it;
+                        if (it.Trusted != sess.Trusted) it = Store.Update(it.Id, new JsonObject { ["trusted"] = sess.Trusted }) ?? it;
                         if (sess.IsPhone && it.Os != "android") it = Store.Update(it.Id, new JsonObject { ["os"] = "android" }) ?? it;
                     }
                     SetStatus(L.T("Yenidən qoşuldu: ", "Reconnected: ") + v.DevName, T.Green);

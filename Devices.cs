@@ -93,6 +93,7 @@ namespace SamirBeam
         public string Pw => J.Str(O, "pw", null);
         public bool Audio => J.Bool(O, "audio");
         public string Os => J.Str(O, "os", null);
+        public bool Trusted => J.Bool(O, "trusted");      // that computer/phone trusts THIS device (no password)
 
         /// <summary>Learned type (os) first, otherwise a guess from the name.</summary>
         public bool IsPhone

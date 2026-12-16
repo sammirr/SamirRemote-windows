@@ -108,6 +108,161 @@ def login(tls, password=PASSWORD, name="compat-test", v=3):
     return ch, hello, kind, data
 
 
+# ---------------------------------------------------------------- trusted devices: pure-Python ECDSA P-256
+# (no extra packages on the runner). Same wire format as Trust.cs / Trust.java: SPKI DER key, DER signature.
+_P = 2**256 - 2**224 + 2**192 + 2**96 - 1
+_A = _P - 3
+_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
+_G = (0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296,
+      0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5)
+
+
+def _add(p1, p2):
+    if p1 is None:
+        return p2
+    if p2 is None:
+        return p1
+    if p1[0] == p2[0] and (p1[1] + p2[1]) % _P == 0:
+        return None
+    if p1 == p2:
+        l = (3 * p1[0] * p1[0] + _A) * pow(2 * p1[1], -1, _P) % _P
+    else:
+        l = (p2[1] - p1[1]) * pow(p2[0] - p1[0], -1, _P) % _P
+    x = (l * l - p1[0] - p2[0]) % _P
+    return x, (l * (p1[0] - x) - p1[1]) % _P
+
+
+def _mul(k, pt):
+    r = None
+    while k:
+        if k & 1:
+            r = _add(r, pt)
+        pt = _add(pt, pt)
+        k >>= 1
+    return r
+
+
+class EcKey:
+    def __init__(self):
+        self.d = int.from_bytes(os.urandom(32), "big") % (_N - 1) + 1
+        x, y = _mul(self.d, _G)
+        self.spki = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200") + b"\x04" + \
+            x.to_bytes(32, "big") + y.to_bytes(32, "big")
+
+    def sign(self, msg):
+        z = int.from_bytes(hashlib.sha256(msg).digest(), "big")
+        while True:
+            k = int.from_bytes(os.urandom(32), "big") % (_N - 1) + 1
+            r = _mul(k, _G)[0] % _N
+            s = pow(k, -1, _N) * (z + r * self.d) % _N
+            if r and s:
+                break
+
+        def der_int(v):
+            b = v.to_bytes(32, "big").lstrip(b"\x00") or b"\x00"
+            if b[0] & 0x80:
+                b = b"\x00" + b
+            return b"\x02" + bytes([len(b)]) + b
+        body = der_int(r) + der_int(s)
+        return b"\x30" + bytes([len(body)]) + body
+
+
+def trust_msg(nonce_hex, hid):
+    return ("SamirBeam-trust-v1\n" + nonce_hex.lower() + "\n" + hid).encode("utf-8")
+
+
+def login_trust(key, password=None, trust_req=False, sign_with=None, bad_nonce=False, tls=True, name="trust-test"):
+    """A login that carries the device key. password=None → no password ("I'm trusted")."""
+    ch = Ch(tls)
+    kind, data = ch.recv(10)
+    hello = jl(data)
+    mac = ""
+    if password is not None and hello.get("need_pw"):
+        k = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(hello["salt"]), ROUNDS)
+        mac = hmac.new(k, bytes.fromhex(hello["nonce"]), hashlib.sha256).hexdigest()
+    nonce = hello.get("nonce", "")
+    if bad_nonce:
+        nonce = "00" * 32
+    sig = (sign_with or key).sign(trust_msg(nonce, hello.get("hid", "")))
+    a = {"mac": mac, "name": name, "v": 3, "dec": ["jpeg"], "dpub": key.spki.hex(), "dsig": sig.hex(), "dkind": "phone"}
+    if trust_req:
+        a["trust_req"] = True
+    ch.send(b"A", a)
+    kind, data = ch.recv(20)
+    if kind == b"Q":
+        kind, data = ch.recv(75)
+    return ch, hello, kind, jl(data)
+
+
+def trust_tests():
+    k1, k2 = EcKey(), EcKey()
+
+    def step(title, fn):
+        try:
+            fn()
+        except Exception as ex:
+            check(title, False, repr(ex))
+        time.sleep(0.8)
+
+    def t_hello():
+        ch = Ch(False)
+        kind, data = ch.recv(10)
+        h = jl(data)
+        check("trust: N advertises trust + hid", h.get("trust") is True and len(h.get("hid", "")) >= 16, str({k: h.get(k) for k in ("trust", "hid")}))
+        ch.close()
+
+    def t_unknown_no_pw():
+        ch, _, kind, d = login_trust(k1)
+        check("trust: unknown device without password → X trust_revoked", kind == b"X" and d.get("code") == "trust_revoked", str(d))
+        ch.close()
+
+    def t_pw_no_req():
+        ch, _, kind, d = login_trust(k1, password=PASSWORD)
+        check("trust: password login without 'remember' → H trusted=false", kind == b"H" and d.get("trusted") is False, str(d.get("trusted")))
+        ch.close()
+
+    def t_add():
+        ch, _, kind, d = login_trust(k1, password=PASSWORD, trust_req=True)
+        check("trust: password + 'remember this device' → H trusted=true", kind == b"H" and d.get("trusted") is True, str(d.get("trusted")))
+        ch.close()
+
+    def t_trusted():
+        ch, _, kind, d = login_trust(k1)
+        check("trust: trusted device connects WITHOUT password", kind == b"H" and d.get("trusted") is True, kind.decode() + " " + str(d)[:200])
+        ch.close()
+
+    def t_other_key():
+        ch, _, kind, d = login_trust(k2)
+        check("trust: another key is not trusted → trust_revoked", kind == b"X" and d.get("code") == "trust_revoked", str(d))
+        ch.close()
+
+    def t_forged():
+        ch, _, kind, d = login_trust(k1, sign_with=k2)
+        check("trust: trusted key + wrong signature → rejected", kind == b"X" and d.get("code") == "trust_revoked", str(d))
+        ch.close()
+
+    def t_replay():
+        ch, _, kind, d = login_trust(k1, bad_nonce=True)
+        check("trust: signature for another nonce (replay) → rejected", kind == b"X" and d.get("code") == "trust_revoked", str(d))
+        ch.close()
+
+    def t_bad_pw_with_key():
+        ch, _, kind, d = login_trust(k2, password="wrong-password", trust_req=True)
+        check("trust: wrong password + 'remember' → bad_pw, not trusted", kind == b"X" and d.get("code") == "bad_pw", str(d))
+        ch.close()
+
+    def t_still_untrusted():
+        ch, _, kind, d = login_trust(k2)
+        check("trust: after a wrong password the device is still NOT trusted", kind == b"X" and d.get("code") == "trust_revoked", str(d))
+        ch.close()
+
+    for title, fn in (("trust hello", t_hello), ("trust unknown", t_unknown_no_pw), ("trust pw", t_pw_no_req),
+                      ("trust add", t_add), ("trust login", t_trusted), ("trust other key", t_other_key),
+                      ("trust forged", t_forged), ("trust replay", t_replay), ("trust bad pw", t_bad_pw_with_key),
+                      ("trust still untrusted", t_still_untrusted)):
+        step(title, fn)
+
+
 def main():
     # 1) hello + status probe (plain, like the APK's online check)
     try:
@@ -262,7 +417,11 @@ def main():
     except Exception as ex:
         check("plain login", False, repr(ex))
 
-    # 7) wrong password / old client
+    # 7) trusted devices (Trust.cs) — before the wrong-password checks
+    if "--no-trust" not in sys.argv:
+        trust_tests()
+
+    # 8) wrong password / old client
     try:
         ch, _, kind, data = login(True, password="wrong-password")
         check("wrong password → X bad_pw", kind == b"X" and jl(data).get("code") == "bad_pw", data.decode("utf-8", "replace"))
