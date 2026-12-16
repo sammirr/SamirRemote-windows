@@ -383,7 +383,7 @@ namespace SamirBeam
             beamLbl.Margin = new Padding(-T.D(6), 0, 0, 0);
             brand.Controls.Add(beamLbl);
             htop.Controls.Add(brand);
-            var ver = T.Label($"C#  v{AppInfo.Version}" + (Elevation.IsAdmin ? "  · ADMIN" : ""), 8, false, T.Gray, T.Bg);
+            var ver = T.Label($"v{AppInfo.Version}" + (Elevation.IsAdmin ? "  · ADMIN" : ""), 8, false, T.Gray, T.Bg);
             ver.Margin = new Padding(T.D(8), T.D(12), 0, 0);
             htop.Controls.Add(ver);
             top.Controls.Add(Wide(htop, new Padding(T.D(4), 0, 0, 0)));
@@ -537,7 +537,7 @@ namespace SamirBeam
 
         void About()
         {
-            Ask.Info(this, $"{AppInfo.Name} C# v{AppInfo.Version}\n\n" + L.T(
+            Ask.Info(this, $"{AppInfo.Name} v{AppInfo.Version}\n\n" + L.T(
                 "Öz kompüterlərini və Android telefonunu internet üzərindən idarə etmək üçün.\nŞəbəkə: Tailscale. Telefon: SamirBeam APK / scrcpy.",
                 "Control your own computers and Android phone over the internet.\nNetwork: Tailscale. Phone: SamirBeam APK / scrcpy."));
         }

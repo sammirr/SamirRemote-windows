@@ -1,4 +1,4 @@
-﻿; SamirBeam C# — Inno Setup script. Built by GitHub Actions (WORKFLOW-csharp.yml.txt):
+﻿; SamirBeam (C# Windows version) — Inno Setup script. Built by GitHub Actions (WORKFLOW-csharp.yml.txt):
 ;   ISCC /DAppVersion=x.y /DSrcDir=<folder with SamirBeam.exe, app.ico, OXU.txt> SamirBeam-Setup.iss
 ; A separate program from the Python SamirBeam (own AppId and folder) — both can stay installed,
 ; but only one of them runs at a time.
@@ -15,20 +15,22 @@
 
 [Setup]
 AppId={{3F7D2A90-6C14-4E8B-B5A1-9D0C7E2F4B13}
-AppName=SamirBeam C#
+AppName=SamirBeam
 AppVersion={#AppVersion}
-AppVerName=SamirBeam C# {#AppVersion}
+AppVerName=SamirBeam {#AppVersion}
 AppPublisher=Samir
 VersionInfoVersion={#AppVersion}
+; the install folder stays "SamirBeam C#" (hidden in Program Files): "Program Files\SamirBeam" belongs to the
+; Python SamirBeam — sharing it would overwrite/uninstall each other. Everything the user sees says "SamirBeam".
 DefaultDirName={autopf}\SamirBeam C#
-DefaultGroupName=SamirBeam C#
+DefaultGroupName=SamirBeam
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 OutputDir={#SrcDir}
-OutputBaseFilename=SamirBeam-CSharp-Setup-{#AppVersion}
+OutputBaseFilename=SamirBeam-Setup-{#AppVersion}
 SetupIconFile={#SrcDir}\app.ico
 UninstallDisplayIcon={app}\SamirBeam.exe
-UninstallDisplayName=SamirBeam C#
+UninstallDisplayName=SamirBeam
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
@@ -43,6 +45,8 @@ ShowLanguageDialog=yes
 CloseApplications=no
 RestartApplications=no
 UsedUserAreasWarning=no
+; tells Windows to refresh its icons after install (no stale logo on the shortcuts)
+ChangesAssociations=yes
 
 [Languages]
 Name: "az"; MessagesFile: "compiler:Default.isl"
@@ -147,21 +151,31 @@ Name: "tailscale"; Description: "{cm:TaskTailscale}"; GroupDescription: "{cm:Gro
 Source: "{#SrcDir}\SamirBeam.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SrcDir}\OXU.txt"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+; the old "SamirBeam C#" shortcuts (versions up to 8.3, and the ones the program itself made)
+Type: files; Name: "{autoprograms}\SamirBeam C#.lnk"
+Type: files; Name: "{autodesktop}\SamirBeam C#.lnk"
+Type: files; Name: "{userprograms}\SamirBeam C#.lnk"
+Type: files; Name: "{userdesktop}\SamirBeam C#.lnk"
+
 [Icons]
-Name: "{autoprograms}\SamirBeam C#"; Filename: "{app}\SamirBeam.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\SamirBeam C#"; Filename: "{app}\SamirBeam.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\SamirBeam"; Filename: "{app}\SamirBeam.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\SamirBeam"; Filename: "{app}\SamirBeam.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
 ; the same value the program itself uses for "Start with Windows" — so only ONE SamirBeam starts with Windows
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SamirRemote"; ValueData: """{app}\SamirBeam.exe"" --tray"; Tasks: autostart
 
 [Run]
+; firewall rules are matched by THIS program's path too — the Python SamirBeam's rule (same name) is left alone
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam C#"""; Flags: runhidden; Tasks: firewall
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""SamirBeam C#"" dir=in action=allow program=""{app}\SamirBeam.exe"" enable=yes profile=any"; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam"" program=""{app}\SamirBeam.exe"""; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""SamirBeam"" dir=in action=allow program=""{app}\SamirBeam.exe"" enable=yes profile=any"; Flags: runhidden; Tasks: firewall
 Filename: "{app}\SamirBeam.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam C#"""; Flags: runhidden; RunOnceId: "DelFirewall"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam C#"""; Flags: runhidden; RunOnceId: "DelFirewallOld"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam"" program=""{app}\SamirBeam.exe"""; Flags: runhidden; RunOnceId: "DelFirewall"
 ; Administrator mode: remove ITS scheduled task (only if it starts this installation) and give Windows its secure UAC desktop back
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t = Get-ScheduledTask -TaskName 'SamirBeam' -ErrorAction SilentlyContinue; if ($t -and ($t.Actions | Where-Object {{ $_.Execute -like '*SamirBeam C#*' }})) {{ Unregister-ScheduledTask -TaskName 'SamirBeam' -Confirm:$false; Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name PromptOnSecureDesktop -Value 1 }"""; Flags: runhidden; RunOnceId: "DelAdminTask"
 

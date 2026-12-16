@@ -414,7 +414,8 @@ namespace SamirBeam
         {
             var prog = Environment.ProcessPath;
             var cmd = $"/c netsh advfirewall firewall delete rule name=\"SamirBeam C#\" program=\"{prog}\" >nul 2>&1 & " +
-                      $"netsh advfirewall firewall add rule name=\"SamirBeam C#\" dir=in action=allow program=\"{prog}\" enable=yes profile=any";
+                      $"netsh advfirewall firewall delete rule name=\"SamirBeam\" program=\"{prog}\" >nul 2>&1 & " +
+                      $"netsh advfirewall firewall add rule name=\"SamirBeam\" dir=in action=allow program=\"{prog}\" enable=yes profile=any";
             return RunElevated("cmd.exe", cmd) == 0 && FirewallOk();
         }
 
@@ -480,14 +481,14 @@ namespace SamirBeam
         {
             var desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             var progs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Windows", "Start Menu", "Programs");
-            return new[] { Path.Combine(desk, "SamirBeam C#.lnk"), Path.Combine(progs, "SamirBeam C#.lnk") };
+            return new[] { Path.Combine(desk, "SamirBeam.lnk"), Path.Combine(progs, "SamirBeam.lnk") };
         }
 
         public static bool ShortcutOk()
         {
             if (InstalledBySetup()) return true;            // the installer manages shortcuts (the user chose)
             if (File.Exists(ShortcutPaths()[0])) return true;
-            var pub = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "SamirBeam C#.lnk");
+            var pub = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "SamirBeam.lnk");
             return File.Exists(pub);
         }
 

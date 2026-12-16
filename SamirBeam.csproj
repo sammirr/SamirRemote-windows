@@ -12,7 +12,7 @@
     <!-- the major version; GitHub Actions adds the build number automatically: 8.1, 8.2, 8.3 ... -->
     <Version>8.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Product>SamirBeam C#</Product>
+    <Product>SamirBeam</Product>
     <Company>SamirBeam</Company>
     <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

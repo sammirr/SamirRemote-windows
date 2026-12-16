@@ -1,5 +1,5 @@
-SAMIRBEAM C# — WINDOWS (C#-da yenidən yazılmış SamirBeam)
-=========================================================
+SAMIRBEAM — WINDOWS (C#-da yenidən yazılmış versiya)
+====================================================
 
 VERSİYA AVTOMATİKDİR: GitHub hər yığılmada özü artırır (8.1, 8.2, 8.3 ...). Əl ilə heç nə dəyişmək lazım deyil.
 
@@ -26,10 +26,13 @@ VACİB
 GITHUB-DA YIĞMAQ
   1. Bu qovluqdakı bütün faylları repo-ya yüklə.
   2. .github/workflows/main.yml — WORKFLOW-csharp.yml.txt faylının mətni.
-  3. Actions → yaşıl ✔ → Releases → SamirBeam-CSharp-Setup-<versiya>.exe.
+  3. Actions → yaşıl ✔ → Releases → SamirBeam-Setup-<versiya>.exe.
+
+YENİ (8.4+): Setup faylı SamirBeam-Setup-<versiya>.exe, masaüstü və menyuda ad sadəcə "SamirBeam".
+  Köhnə "SamirBeam C#" qısayolları quraşdırmada özü silinir.
 
 --------------------------------------------------------------------------------------------
-SAMIRBEAM C# — WINDOWS (SamirBeam rewritten in C#)
+SAMIRBEAM — WINDOWS (rewritten in C#)
 
 THE VERSION IS AUTOMATIC: GitHub raises it on every build (8.1, 8.2, 8.3 ...). Nothing to edit by hand.
 
@@ -56,4 +59,7 @@ IMPORTANT
 BUILDING ON GITHUB
   1. Upload every file of this folder to the repo.
   2. .github/workflows/main.yml — the text of WORKFLOW-csharp.yml.txt.
-  3. Actions → green ✔ → Releases → SamirBeam-CSharp-Setup-<version>.exe.
+  3. Actions → green ✔ → Releases → SamirBeam-Setup-<version>.exe.
+
+NEW (8.4+): the Setup file is SamirBeam-Setup-<version>.exe; the desktop and Start menu name is just "SamirBeam".
+  The old "SamirBeam C#" shortcuts are removed by the installer.
