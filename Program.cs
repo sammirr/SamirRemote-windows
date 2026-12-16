@@ -3,6 +3,8 @@
 //   SamirBeam.exe --tray          — start hidden in the tray (used by "Start with Windows")
 //   SamirBeam.exe --test-host <port> <password> <inbox> [password|ask|both]
 //                                 — headless host for automatic tests (GitHub Actions); runs until killed
+//   SamirBeam.exe --service       — Windows service "SamirBeamSvc" (Administrator mode, see Helper.cs)
+//   SamirBeam.exe --input-helper  — SYSTEM input helper started by that service (clicks UAC "Yes/No")
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -22,6 +24,10 @@ namespace SamirBeam
 
             if (args.Length > 0 && args[0] == "--test-host")
                 return TestHost.Run(args);
+            if (args.Length > 0 && args[0] == "--service")          // Windows service (Administrator mode)
+                return HelperService.Run();
+            if (args.Length > 0 && args[0] == "--input-helper")     // SYSTEM helper started by the service
+                return InputHelper.Run();
 
             var instance = SingleInstance.Claim();
             if (instance == null) return 0;            // already running — it was asked to show itself

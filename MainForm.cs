@@ -1326,6 +1326,13 @@ namespace SamirBeam
             {
                 if (Elevation.IsAdmin && Settings.Bool("uac_remote", true) && WinUtil.UacSecureDesktop() && AdminModeEnabled())
                     if (WinUtil.SetUacSecureDesktop(false)) Log.Error("UAC prompt moved to the normal desktop (Administrator mode)");
+                // the SYSTEM helper that makes UAC "Yes/No" clickable remotely (Helper.cs) — off the UI thread
+                if (Elevation.IsAdmin && AdminModeEnabled())
+                    new Thread(() =>
+                    {
+                        try { WinUtil.EnsureHelperService(); }
+                        catch (Exception ex) { Log.Error("service: " + ex.Message); }
+                    }) { IsBackground = true, Name = "svc" }.Start();
             }
             catch (Exception ex) { Log.Error("uac mode: " + ex.Message); }
         }
@@ -1337,12 +1344,16 @@ namespace SamirBeam
                     "• Task Manager, quraşdırıcılar və digər admin pəncərələri uzaqdan idarə olunacaq.\n" +
                     "• SamirBeam Windows açılanda admin kimi özü başlayacaq.\n" +
                     "• UAC \"Bəli/Xeyr\" pəncərəsi adi ekranda çıxacaq ki, uzaqdan görünsün və basılsın\n" +
+                    "• Kiçik \"SamirBeam\" xidməti (SYSTEM) quraşdırılır — UAC \"Bəli/Xeyr\" düymələri məhz onun sayəsində\n" +
+                    "  telefondan və digər kompüterdən basılır (Windows adi proqramın klikini orada bloklayır).\n" +
                     "  (Windows-un \"təhlükəsiz masaüstü\" söndürülür; rejimi söndürəndə geri qaytarılır).\n" +
                     "• İndi UAC bir dəfə \"Bəli\" soruşacaq, sonra proqram admin kimi yenidən açılacaq.\n\nDavam edim?",
                     "Administrator mode:\n\n" +
                     "• Task Manager, installers and other admin windows can be controlled remotely.\n" +
                     "• SamirBeam will start as admin with Windows.\n" +
                     "• The UAC \"Yes/No\" prompt will appear on the normal screen so it can be seen and clicked remotely\n" +
+                    "• A small \"SamirBeam\" service (SYSTEM) is installed — it is what lets the UAC \"Yes/No\" buttons\n" +
+                    "  be clicked from the phone and other computers (Windows blocks a normal program's clicks there).\n" +
                     "  (Windows' \"secure desktop\" is turned off; turned back on when you disable this mode).\n" +
                     "• UAC will ask \"Yes\" once now, then the app restarts as admin.\n\nContinue?")))
                 return;

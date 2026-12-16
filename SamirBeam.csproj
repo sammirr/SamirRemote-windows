@@ -10,7 +10,7 @@
     <AssemblyName>SamirBeam</AssemblyName>
     <RootNamespace>SamirBeam</RootNamespace>
     <!-- the major version; GitHub Actions adds the build number automatically: 8.1, 8.2, 8.3 ... -->
-    <Version>9.9</Version>
+    <Version>10.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>SamirBeam</Product>
     <Company>SamirBeam</Company>
@@ -34,6 +34,8 @@
 
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <!-- ServiceBase: the "SamirBeamSvc" service of Administrator mode (Helper.cs) -->
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.0" />
   </ItemGroup>
 
 </Project>

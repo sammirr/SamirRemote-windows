@@ -334,24 +334,65 @@ namespace SamirBeam
 
         public static bool SetAdminMode(bool on)
         {
-            string args;
+            // one UAC prompt for everything: the logon task (SamirBeam as admin) + the SYSTEM service that lets
+            // the UAC "Yes/No" buttons be clicked remotely (Helper.cs)
+            var exe = Environment.ProcessPath ?? "";
+            var lines = new List<string> { "@echo off" };
             if (on)
             {
                 var user = Environment.GetEnvironmentVariable("USERNAME") ?? "";
                 var dom = Environment.GetEnvironmentVariable("USERDOMAIN") ?? "";
                 var ru = dom.Length > 0 ? dom + "\\" + user : user;
-                var tr = $"\\\"{Environment.ProcessPath}\\\" --tray";
-                args = $"/Create /F /TN \"{TaskName}\" /SC ONLOGON /RL HIGHEST /IT /RU \"{ru}\" /TR \"{tr}\"";
+                lines.Add($"schtasks /Create /F /TN \"{TaskName}\" /SC ONLOGON /RL HIGHEST /IT /RU \"{ru}\" /TR \"\\\"{exe}\\\" --tray\"");
+                lines.Add("if errorlevel 1 exit /b 1");
+                lines.Add($"sc stop {HelperService.Name} >nul 2>&1");
+                lines.Add($"sc delete {HelperService.Name} >nul 2>&1");
+                lines.Add("ping -n 2 127.0.0.1 >nul");
+                lines.Add($"sc create {HelperService.Name} binPath= \"\\\"{exe}\\\" --service\" start= auto obj= LocalSystem DisplayName= \"SamirBeam\"");
+                lines.Add($"sc description {HelperService.Name} \"SamirBeam: UAC and admin windows can be controlled remotely\"");
+                lines.Add($"sc failure {HelperService.Name} reset= 60 actions= restart/2000/restart/5000/restart/10000");
+                lines.Add($"sc start {HelperService.Name}");
             }
             else
-                args = $"/Delete /F /TN \"{TaskName}\"";
-            var code = RunElevated("schtasks.exe", args);
+            {
+                lines.Add($"schtasks /Delete /F /TN \"{TaskName}\"");
+                lines.Add($"sc stop {HelperService.Name} >nul 2>&1");
+                lines.Add($"sc delete {HelperService.Name} >nul 2>&1");
+            }
+            lines.Add("exit /b 0");
+            var cmd = Path.Combine(Path.GetTempPath(), "samirbeam-admin-mode.cmd");
+            try { File.WriteAllLines(cmd, lines, new UTF8Encoding(false)); }
+            catch { return false; }
+            var code = RunElevated("cmd.exe", $"/c \"\"{cmd}\"\"");
+            try { File.Delete(cmd); } catch { }
             if (code != 0) return false;
             if (on)
             {
                 try { Autostart.Set(false); } catch { }      // the normal autostart must not beat the admin instance
             }
             return true;
+        }
+
+        public static bool HelperServiceInstalled()
+        {
+            var (code, _) = Run("sc.exe", $"query {HelperService.Name}", 8000);
+            return code == 0;
+        }
+
+        /// <summary>Already elevated (Administrator mode): install/start the SYSTEM input-helper service without
+        /// asking UAC again — for computers where the mode was turned on by an older version.</summary>
+        public static void EnsureHelperService()
+        {
+            if (!Elevation.IsAdmin) return;
+            var exe = Environment.ProcessPath ?? "";
+            if (!HelperServiceInstalled())
+            {
+                var (c, o) = Run("sc.exe", $"create {HelperService.Name} binPath= \"\\\"{exe}\\\" --service\" start= auto obj= LocalSystem DisplayName= \"SamirBeam\"", 15000);
+                if (c != 0) { Log.Error("service create: " + o.Trim()); return; }
+                Run("sc.exe", $"failure {HelperService.Name} reset= 60 actions= restart/2000/restart/5000/restart/10000", 8000);
+                Log.Error("input helper service installed");
+            }
+            Run("sc.exe", $"start {HelperService.Name}", 15000);      // "already running" is fine
         }
 
         /// <summary>Runs the task 2 s later (after this copy closes) — opens as admin without a UAC prompt.</summary>

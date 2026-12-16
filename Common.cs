@@ -34,7 +34,7 @@ namespace SamirBeam
                 }
             }
             catch { }
-            return "9.9";
+            return "10.0";
         }
         public const int ProtoVersion = 3;
         public const int DefaultPort = 5900;

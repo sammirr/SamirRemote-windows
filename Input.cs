@@ -40,6 +40,7 @@ namespace SamirBeam
 
         static void Send(Native.INPUT inp)
         {
+            if (InputHelperLink.Input(inp)) return;        // via the SYSTEM helper (UAC "Yes/No" accepts it)
             Native.SendInput(1, new[] { inp }, InputSize);
         }
 
@@ -55,7 +56,10 @@ namespace SamirBeam
             U = new Native.InputUnion { ki = new Native.KEYBDINPUT { wVk = vk, wScan = scan, dwFlags = flags } },
         };
 
-        public void Move(int x, int y) => Native.SetCursorPos(x, y);
+        public void Move(int x, int y)
+        {
+            if (!InputHelperLink.Move(x, y)) Native.SetCursorPos(x, y);
+        }
 
         public void Button(string name, bool down)
         {

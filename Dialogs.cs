@@ -521,6 +521,7 @@ namespace SamirBeam
             tray = T.Check(L.T("Pəncərəni bağlayanda saatın yanına gizlət", "Hide next to the clock when the window is closed"), s.TrayOnClose);
             clip = T.Check(L.T("Ümumi buraxılış (Ctrl+C / Ctrl+V) kompüterlər arasında", "Shared clipboard (Ctrl+C / Ctrl+V) between computers"), s.Clipboard);
             adminWas = app.AdminModeEnabled();
+            int svcState = !adminWas ? -1 : InputHelperLink.Probe() ? 1 : 0;      // -1 = mode off
             admin = T.Check(L.T("Administrator rejimi (Task Manager və admin pəncərələri uzaqdan idarə olunsun)",
                                 "Administrator mode (control Task Manager and admin windows remotely)"), adminWas);
             admin.Margin = new Padding(0, T.D(6), 0, 0);
@@ -528,8 +529,10 @@ namespace SamirBeam
             box.Controls.Add(tray);
             box.Controls.Add(clip);
             box.Controls.Add(admin);
-            box.Controls.Add(T.Label(L.T("   Windows açılanda da admin kimi başlayır. UAC bir dəfə soruşur.\n   UAC \"Bəli/Xeyr\" pəncərəsi də uzaqdan görünür.",
-                                         "   Also starts as admin with Windows. UAC asks once.\n   The UAC \"Yes/No\" prompt also becomes visible remotely."),
+            box.Controls.Add(T.Label(L.T("   Windows açılanda da admin kimi başlayır. UAC bir dəfə soruşur.\n   UAC \"Bəli/Xeyr\" pəncərəsi uzaqdan görünür və basılır." +
+                                         (svcState == 1 ? "\n   ✓ UAC klik xidməti işləyir." : svcState == 0 ? "\n   … UAC klik xidməti hələ qoşulmayıb." : ""),
+                                         "   Also starts as admin with Windows. UAC asks once.\n   The UAC \"Yes/No\" prompt is visible and clickable remotely." +
+                                         (svcState == 1 ? "\n   ✓ UAC click service is running." : svcState == 0 ? "\n   … UAC click service not connected yet." : "")),
                                      8, false, T.Muted));
             fxSounds = T.Check(L.T("Səslər — \"Kosmik qapı\" (açılış, qoşuldu, qopdu, kimsə bu kompüterə qoşuldu)",
                                    "Sounds — \"Space door\" (start, connected, lost, someone connected to this computer)"), s.Bool("fx_sounds", true));

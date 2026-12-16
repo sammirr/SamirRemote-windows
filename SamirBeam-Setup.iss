@@ -170,6 +170,13 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""S
 Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""SamirBeam"" /SC ONLOGON /RL HIGHEST /IT /RU ""{username}"" /TR ""\""{app}\SamirBeam.exe\"" --tray"""; Flags: runhidden; Tasks: adminmode
 ; the UAC "Yes/No" prompt on the normal desktop, so it can be seen and clicked remotely (restored on uninstall)
 Filename: "{sys}\reg.exe"; Parameters: "add ""HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"" /v PromptOnSecureDesktop /t REG_DWORD /d 0 /f"; Flags: runhidden; Tasks: adminmode
+; Administrator mode: the "SamirBeamSvc" service (LocalSystem) — it runs a SYSTEM input helper in the user's session,
+; so the UAC "Yes/No" buttons and admin windows accept the remote mouse/keyboard (Windows blocks it otherwise)
+Filename: "{sys}\sc.exe"; Parameters: "create SamirBeamSvc binPath= ""\""{app}\SamirBeam.exe\"" --service"" start= auto obj= LocalSystem DisplayName= ""SamirBeam"""; Flags: runhidden; Tasks: adminmode
+Filename: "{sys}\sc.exe"; Parameters: "config SamirBeamSvc binPath= ""\""{app}\SamirBeam.exe\"" --service"" start= auto obj= LocalSystem"; Flags: runhidden; Tasks: adminmode
+Filename: "{sys}\sc.exe"; Parameters: "description SamirBeamSvc ""SamirBeam: UAC and admin windows can be controlled remotely"""; Flags: runhidden; Tasks: adminmode
+Filename: "{sys}\sc.exe"; Parameters: "failure SamirBeamSvc reset= 60 actions= restart/2000/restart/5000/restart/10000"; Flags: runhidden; Tasks: adminmode
+Filename: "{sys}\sc.exe"; Parameters: "start SamirBeamSvc"; Flags: runhidden; Tasks: adminmode
 Filename: "{app}\SamirBeam.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Tasks: not adminmode
 Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""SamirBeam"""; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runhidden; Tasks: adminmode
 ; automatic update from the program (/SILENT /relaunch=1): start the new version again by itself
@@ -179,8 +186,10 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""SamirBeam"""; Flags: now
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam C#"""; Flags: runhidden; RunOnceId: "DelFirewallOld"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SamirBeam"" program=""{app}\SamirBeam.exe"""; Flags: runhidden; RunOnceId: "DelFirewall"
+Filename: "{sys}\sc.exe"; Parameters: "stop SamirBeamSvc"; Flags: runhidden; RunOnceId: "StopSvc"
+Filename: "{sys}\sc.exe"; Parameters: "delete SamirBeamSvc"; Flags: runhidden; RunOnceId: "DelSvc"
 ; Administrator mode: remove ITS scheduled task (only if it starts this installation) and give Windows its secure UAC desktop back
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t = Get-ScheduledTask -TaskName 'SamirBeam' -ErrorAction SilentlyContinue; if ($t -and ($t.Actions | Where-Object {{ $_.Execute -like '*SamirBeam C#*' }})) {{ Unregister-ScheduledTask -TaskName 'SamirBeam' -Confirm:$false; Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name PromptOnSecureDesktop -Value 1 }"""; Flags: runhidden; RunOnceId: "DelAdminTask"
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$t = Get-ScheduledTask -TaskName 'SamirBeam' -ErrorAction SilentlyContinue; if ($t -and ($t.Actions | Where-Object {{ $_.Execute -like '*SamirBeam C#*' })) {{ Unregister-ScheduledTask -TaskName 'SamirBeam' -Confirm:$false; Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name PromptOnSecureDesktop -Value 1 }"""; Flags: runhidden; RunOnceId: "DelAdminTask"
 
 [Code]
 function Relaunch(): Boolean;
@@ -192,6 +201,9 @@ procedure KillApp();
 var
   rc: Integer;
 begin
+  // the service first — otherwise it starts the SYSTEM input helper again and the .exe stays locked
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop SamirBeamSvc', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  Sleep(800);
   // only THIS installation's SamirBeam.exe — the Python SamirBeam (same file name) is left alone
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
        '-NoProfile -Command "Get-Process SamirBeam -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ''' +
