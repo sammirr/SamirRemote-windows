@@ -46,6 +46,22 @@ namespace SamirBeam
 
         static volatile bool connecting;
 
+        /// <summary>Current state WITHOUT waiting — starts a background (re)connect if needed and returns right away.
+        /// For the Settings window, so opening it never blocks the UI thread.</summary>
+        public static bool ConnectedNow
+        {
+            get
+            {
+                if (IsHelperProcess) return false;
+                lock (Lk)
+                {
+                    nextTry = 0;          // let Ensure start a connect attempt now
+                    Ensure();             // non-blocking: spins a thread, returns at once
+                    return pipe != null && pipe.IsConnected;
+                }
+            }
+        }
+
         /// <summary>Is the helper connected? Never waits: a (re)connect runs on its own thread, at most every 5 s —
         /// this is called on the input path, and waiting there made the remote mouse stutter.</summary>
         static bool Ensure()

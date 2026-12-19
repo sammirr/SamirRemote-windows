@@ -1,3 +1,12 @@
+YENİ (10.5): Tema dəstəyi — Ayarlar → "Görünüş": 3 tema modu (Qaranlıq / Tünd-boz / Açıq)
+  və 6 vurğu rəngi (yaşıl, mavi, bənövşəyi, narıncı, çəhrayı, firuzə). Rəngə/moda toxunan kimi
+  bütün proqram dərhal dəyişir. Dil seçimi (Azərbaycan / English) da Ayarlara (Ümumi) köçdü —
+  sidebar-dakı "EN" düyməsi götürüldü. Ana ekrandan "Cihazlarım" bölməsi (+Kompüter/+Telefon
+  və kartlar) və "Cihazlar" sayğacı silindi — qoşulma yalnız IP yazmaqla olur.
+
+FIX (10.4): Ayarlar pəncərəsi açılanda qısa donma (≈0.5 san) aradan qaldırıldı — UAC klik xidmətinin
+  statusu artıq UI axını bloklamadan oxunur, pəncərə açılan kimi arxa planda yenilənir.
+
 AYARLAR YENİ GÖRÜNÜŞ (10.3): Ayarlar pəncərəsi yan menyulu (tablı) oldu — Ümumi · Uzaqdan giriş ·
   Davranış · Səs və effektlər · Fayllar · Yeniləmə. "Ümumi buraxılış (Ctrl+C/Ctrl+V)" ayarı çıxarıldı
   (funksiya həmişə işləkdir, ayar lazım deyil).

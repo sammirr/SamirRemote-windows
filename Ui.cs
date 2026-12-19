@@ -6,24 +6,64 @@ namespace SamirBeam
 {
     static class T
     {
-        public static readonly Color Bg = C("#0d1110");
-        public static readonly Color Panel = C("#0a0e0d");
-        public static readonly Color Card = C("#141b18");
-        public static readonly Color CardHover = C("#1a2420");
-        public static readonly Color Screen = C("#10201a");
-        public static readonly Color Border = C("#21302a");
-        public static readonly Color Accent = C("#2BD67A");
-        public static readonly Color AccentHover = C("#20B86A");
-        public static readonly Color AccentDark = C("#06261a");     // text on a green button
-        public static readonly Color AccentLine = C("#1f5a3c");     // green border (semi-dark)
-        public static readonly Color Green = C("#1f9d5c");
-        public static readonly Color GreenHover = C("#2e7d32");
-        public static readonly Color Orange = C("#fb8c00");
-        public static readonly Color Gray = C("#5f7469");
-        public static readonly Color Text = C("#e8f2ec");
-        public static readonly Color Muted = C("#8da397");
-        public static readonly Color Red = C("#b71c1c");
+        // Themeable palette (mutable): set by ApplyTheme(). Defaults = dark + green.
+        public static Color Bg = C("#0d1110");
+        public static Color Panel = C("#0a0e0d");
+        public static Color Card = C("#141b18");
+        public static Color CardHover = C("#1a2420");
+        public static Color Screen = C("#10201a");
+        public static Color Border = C("#21302a");
+        public static Color Accent = C("#2BD67A");
+        public static Color AccentHover = C("#20B86A");
+        public static Color AccentDark = C("#06261a");     // text on an accent button
+        public static Color AccentLine = C("#1f5a3c");     // accent border (semi-dark)
+        public static Color Green = C("#1f9d5c");
+        public static Color GreenHover = C("#2e7d32");
+        public static Color Orange = C("#fb8c00");
+        public static Color Gray = C("#5f7469");
+        public static Color Text = C("#e8f2ec");
+        public static Color Muted = C("#8da397");
+        public static Color Red = C("#b71c1c");
         public const string FontName = "Segoe UI";
+
+        // ---- Theme engine ----
+        public static int ThemeMode = 0;     // 0 = Qaranlıq (dark), 1 = Tünd-boz (mid), 2 = Açıq (light)
+        public static int AccentIndex = 0;   // 0 green, 1 blue, 2 purple, 3 orange, 4 pink, 5 teal
+
+        // per mode: Bg, Panel, Card, CardHover, Screen, Border, Text, Muted, Gray
+        static readonly string[][] ModePal =
+        {
+            new[] { "#0d1110", "#0a0e0d", "#141b18", "#1a2420", "#10201a", "#21302a", "#e8f2ec", "#8da397", "#5f7469" },
+            new[] { "#171b21", "#12161c", "#20262f", "#28303a", "#141a20", "#333b45", "#eef2f6", "#9aa7b4", "#6b7681" },
+            new[] { "#f4f6f8", "#eceff2", "#ffffff", "#e9edf1", "#e3e8ec", "#d7dde3", "#1b232a", "#5f6b76", "#9aa7b4" },
+        };
+        // per accent: Accent, AccentHover, AccentDark (text-on-accent), AccentLine (dim border)
+        static readonly string[][] AccPal =
+        {
+            new[] { "#2BD67A", "#20B86A", "#06261a", "#1f5a3c" },
+            new[] { "#3B9EFF", "#2F86E0", "#04203b", "#1f4a6e" },
+            new[] { "#A878FF", "#8F5CF0", "#1e0f3b", "#432a6e" },
+            new[] { "#FB8C00", "#E07D00", "#3b1e00", "#6e4a1f" },
+            new[] { "#FF5C8A", "#E8477A", "#3b0f1d", "#6e2a40" },
+            new[] { "#28D3C7", "#1FB6AB", "#04302d", "#1f5a55" },
+        };
+
+        public static readonly string[] ModeNames = { "Qaranlıq", "Tünd-boz", "Açıq" };
+        public static readonly string[] ModeNamesEn = { "Dark", "Dim", "Light" };
+        public static Color AccentOf(int i) => C(AccPal[Math.Max(0, Math.Min(AccPal.Length - 1, i))][0]);
+        public static int AccentCount => AccPal.Length;
+
+        public static void ApplyTheme(int mode, int acc)
+        {
+            ThemeMode = Math.Max(0, Math.Min(ModePal.Length - 1, mode));
+            AccentIndex = Math.Max(0, Math.Min(AccPal.Length - 1, acc));
+            var m = ModePal[ThemeMode];
+            Bg = C(m[0]); Panel = C(m[1]); Card = C(m[2]); CardHover = C(m[3]); Screen = C(m[4]);
+            Border = C(m[5]); Text = C(m[6]); Muted = C(m[7]); Gray = C(m[8]);
+            var a = AccPal[AccentIndex];
+            Accent = C(a[0]); AccentHover = C(a[1]); AccentDark = C(a[2]); AccentLine = C(a[3]);
+            Green = Accent; GreenHover = AccentHover;   // success/positive follows the accent
+        }
 
         /// <summary>Screen scale (1.0 at 100 %, 1.5 at 150 %) — pixel sizes are multiplied by it.</summary>
         public static float Scale = 1f;

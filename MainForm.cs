@@ -142,6 +142,7 @@ namespace SamirBeam
             Settings = settings;
             this.startHidden = startHidden;
             Fx.Init(settings);
+            T.ApplyTheme(settings.Int("theme_mode", 0), settings.Int("theme_accent", 0));
             Text = AppInfo.Name;
             Icon = T.AppIcon(64);
             BackColor = T.Bg;
@@ -149,8 +150,8 @@ namespace SamirBeam
             Font = T.F(10);
             AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(T.D(1000), T.D(640));
-            MinimumSize = new Size(T.D(780), T.D(480));
+            Size = new Size(T.D(940), T.D(560));
+            MinimumSize = new Size(T.D(720), T.D(460));
             DoubleBuffered = true;
 
             trayMenu = MenuColors.Menu();
@@ -357,10 +358,6 @@ namespace SamirBeam
 
             // --- left icon rail
             var rail = new Panel { Dock = DockStyle.Left, Width = T.D(66), BackColor = T.Panel };
-            var langBtn = T.Button(L.Lang == "az" ? "EN" : "AZ", SwitchLang, "panel", 8, true, 6, 2);
-            var langWrap = new Panel { Dock = DockStyle.Bottom, Height = T.D(56), BackColor = T.Panel };
-            langWrap.Controls.Add(langBtn);
-            langWrap.Resize += (s, e) => langBtn.Location = new Point((langWrap.Width - langBtn.Width) / 2, (langWrap.Height - langBtn.Height) / 2);
             var menuIcon = RailIcon(rail, "☰", () => { });
             menuIcon.MouseClick += (s, e) =>
             {
@@ -378,7 +375,6 @@ namespace SamirBeam
             rail.Controls.Add(gear);
             rail.Controls.Add(home);
             rail.Controls.Add(logo);
-            rail.Controls.Add(langWrap);
 
             // --- main area
             var main = new Panel { Dock = DockStyle.Fill, BackColor = T.Bg };
@@ -403,11 +399,11 @@ namespace SamirBeam
             lblName = T.Label("", 9, false, T.Muted, T.Bg);
             top.Controls.Add(Wide(lblName, new Padding(T.D(4), 0, 0, 0)));
 
-            // stat tiles
-            var stats = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, BackColor = T.Bg };
-            for (int i = 0; i < 3; i++) stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            // stat tiles (Paylaşım + Ünvanın — device list removed, so no "Cihazlar" count)
+            var stats = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, BackColor = T.Bg };
+            for (int i = 0; i < 2; i++) stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             statShare = StatTile(stats, L.T("Paylaşım", "Sharing"), out _);
-            statCount = StatTile(stats, L.T("Cihazlar", "Devices"), out _);
+            statCount = null;
             var ipCard = StatTile(stats, L.T("Ünvanın", "Your address"), out var ipc);
             ipc.Line = T.AccentLine;
             lblIp = ipCard;
@@ -462,25 +458,13 @@ namespace SamirBeam
             conn.Controls.Add(cb);
             top.Controls.Add(Wide(conn, new Padding(T.D(4), T.D(6), 0, T.D(4))));
 
-            // devices header
-            var head = new Panel { Height = T.D(34), BackColor = T.Bg };
-            var hl = T.Label(L.T("Cihazlarım", "My devices"), 12, true, T.Text, T.Bg);
-            hl.Location = new Point(T.D(2), T.D(4));
-            head.Controls.Add(hl);
-            var addPhone = T.Button(L.T("+ Telefon", "+ Phone"), () => OpenPhoneDialog(null), "dark", 9, true, 8, 3);
-            var addPc = T.Button(L.T("+ Kompüter", "+ Computer"), AddPc, "dark", 9, true, 8, 3);
-            head.Controls.Add(addPhone);
-            head.Controls.Add(addPc);
-            head.Resize += (s, e) =>
-            {
-                addPhone.Location = new Point(head.Width - addPhone.Width - T.D(2), T.D(4));
-                addPc.Location = new Point(addPhone.Left - addPc.Width - T.D(6), T.D(4));
-            };
-            top.Controls.Add(Wide(head, new Padding(0, T.D(8), 0, T.D(4))));
+            // small hint under the connect strip (device list removed — you connect by typing the IP)
+            var hint = T.Label(L.T("Qarşı kompüter və ya telefonun IP ünvanını yaz və \"Qoşul\" bas.",
+                                   "Type the IP address of the other computer or phone and press \"Connect\"."),
+                               9, false, T.Gray, T.Bg);
+            top.Controls.Add(Wide(hint, new Padding(T.D(4), T.D(8), 0, T.D(10))));
 
-            grid = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = T.Bg, Padding = new Padding(T.D(10), 0, T.D(10), T.D(10)) };
-            grid.Resize += (s, e) => LayoutCards();
-            main.Controls.Add(grid);
+            grid = null;   // device grid removed; RefreshDevices()/LayoutCards() no-op on null
             main.Controls.Add(top);
 
             Controls.Add(main);
@@ -535,10 +519,16 @@ namespace SamirBeam
 
         void OpenSettings()
         {
-            var d = new SettingsDialog(this);
-            T.Center(d, this);
-            d.ShowDialog(this);
-            d.Dispose();
+            int page = 0;
+            while (true)
+            {
+                var d = new SettingsDialog(this, page);
+                T.Center(d, this);
+                d.ShowDialog(this);
+                page = d.ReopenPage;      // >=0 when a theme/language change asked to reopen on that page
+                d.Dispose();
+                if (page < 0) break;
+            }
         }
 
         void OpenPhoneDialog(Device it)
@@ -562,11 +552,26 @@ namespace SamirBeam
             statusbar.ForeColor = color ?? T.Muted;
         }
 
-        void SwitchLang()
+        public void SetLang(string n)
         {
-            var n = L.Lang == "az" ? "en" : "az";
+            n = n == "az" ? "az" : "en";
             Settings.Set("lang", n);
             L.Lang = n;
+            BuildUi();
+            BuildTrayMenu();
+            var st = trayState;
+            trayState = "";
+            SetTrayState(st);
+        }
+
+        /// <summary>Apply a theme (mode 0-2, accent 0-5) to the whole running app, save it, and repaint.</summary>
+        public void ApplyThemeLive(int mode, int acc)
+        {
+            T.ApplyTheme(mode, acc);
+            Settings.Set("theme_mode", mode);
+            Settings.Set("theme_accent", acc);
+            BackColor = T.Bg;
+            ForeColor = T.Text;
             BuildUi();
             BuildTrayMenu();
             var st = trayState;

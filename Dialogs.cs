@@ -663,10 +663,49 @@ namespace SamirBeam
         readonly List<(string Key, RadioButton Rb)> modes = new List<(string, RadioButton)>();
         readonly Label pwState, trustState, contentTitle;
         readonly CheckBox autostart, tray, admin, fxSounds, fxAnim, autoUpdate;
+        readonly Label adminDesc;
+        System.Windows.Forms.Timer svcTimer;
         readonly TrackBar vol;
         readonly Label volLbl;
         readonly bool adminWas;
         readonly List<(Panel Item, Panel Bar, Label Lbl, Panel Page, string Title)> tabs = new List<(Panel, Panel, Label, Panel, string)>();
+
+        /// <summary>>=0 → the opener should reopen Settings on this page (after a live theme/language change).</summary>
+        public int ReopenPage = -1;
+
+        // edits in flight, carried across a theme/language reopen so nothing typed is lost
+        sealed class Pending
+        {
+            public string Name, Port, Inbox, Mode;
+            public bool Autostart, Tray, Admin, FxSounds, FxAnim, AutoUpdate;
+            public int Vol;
+        }
+        static Pending pending;
+
+        // a round accent colour swatch with an optional selection ring
+        sealed class Swatch : Control
+        {
+            readonly Color col; readonly bool sel; readonly Action pick;
+            public Swatch(Color c, bool selected, Action onPick)
+            {
+                col = c; sel = selected; pick = onPick;
+                Size = new Size(T.D(32), T.D(32)); Cursor = Cursors.Hand; BackColor = T.Panel;
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+                Click += (o, e) => pick?.Invoke();
+            }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(BackColor);
+                int m = T.D(5);
+                var r = new Rectangle(m, m, Width - 2 * m, Height - 2 * m);
+                using (var b = new SolidBrush(col)) g.FillEllipse(b, r);
+                if (sel)
+                    using (var p = new Pen(T.Text, T.D(2)))
+                        g.DrawEllipse(p, Rectangle.Inflate(r, T.D(3), T.D(3)));
+            }
+        }
 
         FlowLayoutPanel NewPage()
         {
@@ -678,7 +717,7 @@ namespace SamirBeam
             return p;
         }
 
-        public SettingsDialog(MainForm app) : base($"{AppInfo.Name} — " + L.T("Ayarlar", "Settings"))
+        public SettingsDialog(MainForm app, int openPage = 0) : base($"{AppInfo.Name} — " + L.T("Ayarlar", "Settings"))
         {
             this.app = app;
             var s = app.Settings;
@@ -712,6 +751,17 @@ namespace SamirBeam
             name.Text = s.Str("name", "");
             pGeneral.Controls.Add(name);
             pGeneral.Controls.Add(Sub(L.T("Boş qoysan, IP ünvanı görünəcək.", "If left empty, the IP address is shown."), 8));
+
+            // --- language ---
+            pGeneral.Controls.Add(Sub(L.T("Dil / Language:", "Language:"), 16));
+            var langRow = T.Row(T.Panel);
+            langRow.Margin = new Padding(0, T.D(4), 0, 0);
+            var azBtn = T.Button("Azərbaycan", () => ChangeLang("az"), L.Lang == "az" ? "accent" : "dark", 9, true, 12, 4);
+            var enBtn = T.Button("English", () => ChangeLang("en"), L.Lang == "en" ? "accent" : "dark", 9, true, 12, 4);
+            enBtn.Margin = new Padding(T.D(6), 0, 0, 0);
+            langRow.Controls.Add(azBtn);
+            langRow.Controls.Add(enBtn);
+            pGeneral.Controls.Add(langRow);
 
             // ===== page: Uzaqdan giriş =====
             var pAccess = NewPage();
@@ -753,7 +803,6 @@ namespace SamirBeam
                                 Autostart.Get());
             tray = T.Check(L.T("Pəncərəni bağlayanda saatın yanına gizlət", "Hide next to the clock when the window is closed"), s.TrayOnClose);
             adminWas = app.AdminModeEnabled();
-            int svcState = !adminWas ? -1 : InputHelperLink.Probe() ? 1 : 0;      // -1 = mode off
             admin = T.Check(L.T("Administrator rejimi (Task Manager və admin pəncərələri uzaqdan idarə olunsun)",
                                 "Administrator mode (control Task Manager and admin windows remotely)"), adminWas);
             autostart.Margin = new Padding(0, T.D(2), 0, T.D(4));
@@ -762,11 +811,16 @@ namespace SamirBeam
             pBehavior.Controls.Add(autostart);
             pBehavior.Controls.Add(tray);
             pBehavior.Controls.Add(admin);
-            pBehavior.Controls.Add(T.Label(L.T("   Windows açılanda da admin kimi başlayır. UAC bir dəfə soruşur.\n   UAC \"Bəli/Xeyr\" pəncərəsi uzaqdan görünür və basılır." +
-                                         (svcState == 1 ? "\n   ✓ UAC klik xidməti işləyir." : svcState == 0 ? "\n   … UAC klik xidməti hələ qoşulmayıb." : ""),
-                                         "   Also starts as admin with Windows. UAC asks once.\n   The UAC \"Yes/No\" prompt is visible and clickable remotely." +
-                                         (svcState == 1 ? "\n   ✓ UAC click service is running." : svcState == 0 ? "\n   … UAC click service not connected yet." : "")),
-                                     8, false, T.Muted));
+            adminDesc = T.Label(AdminDescText(), 8, false, T.Muted);
+            pBehavior.Controls.Add(adminDesc);
+            // the UAC-service status is read without blocking; refresh it once the background connect settles
+            if (adminWas)
+            {
+                svcTimer = new System.Windows.Forms.Timer { Interval = 900 };
+                svcTimer.Tick += (o, e) => { adminDesc.Text = AdminDescText(); };
+                svcTimer.Start();
+                FormClosed += (o, e) => { try { svcTimer.Stop(); svcTimer.Dispose(); } catch { } };
+            }
 
             // ===== page: Səs və effektlər =====
             var pSound = NewPage();
@@ -822,10 +876,40 @@ namespace SamirBeam
             autoUpdate.Margin = new Padding(0, T.D(12), 0, 0);
             pUpdate.Controls.Add(autoUpdate);
 
+            // ===== page: Görünüş (theme) =====
+            var pTheme = NewPage();
+            pTheme.Controls.Add(Sub(L.T("Tema modu:", "Theme mode:"), 2));
+            var modeRow = T.Row(T.Panel);
+            modeRow.Margin = new Padding(0, T.D(4), 0, 0);
+            var mn = L.Lang == "az" ? T.ModeNames : T.ModeNamesEn;
+            for (int i = 0; i < mn.Length; i++)
+            {
+                int mi = i;
+                var mb = T.Button(mn[i], () => ChangeTheme(mi, T.AccentIndex), T.ThemeMode == i ? "accent" : "dark", 9, true, 12, 4);
+                mb.Margin = new Padding(i == 0 ? 0 : T.D(6), 0, 0, 0);
+                modeRow.Controls.Add(mb);
+            }
+            pTheme.Controls.Add(modeRow);
+
+            pTheme.Controls.Add(Sub(L.T("Vurğu rəngi:", "Accent colour:"), 16));
+            var accRow = T.Row(T.Panel);
+            accRow.Margin = new Padding(0, T.D(4), 0, 0);
+            for (int i = 0; i < T.AccentCount; i++)
+            {
+                int ai = i;
+                var sw2 = new Swatch(T.AccentOf(i), T.AccentIndex == i, () => ChangeTheme(T.ThemeMode, ai));
+                sw2.Margin = new Padding(0, 0, T.D(10), 0);
+                accRow.Controls.Add(sw2);
+            }
+            pTheme.Controls.Add(accRow);
+            pTheme.Controls.Add(Sub(L.T("Rəngə və ya moda toxunan kimi bütün proqram dərhal dəyişir.",
+                                        "The whole app changes instantly when you pick a colour or mode."), 14));
+
             // register pages + nav items
             var defs = new (string Title, Panel Page)[]
             {
                 (L.T("Ümumi", "General"), pGeneral),
+                (L.T("Görünüş", "Appearance"), pTheme),
                 (L.T("Uzaqdan giriş", "Remote access"), pAccess),
                 (L.T("Davranış", "Behavior"), pBehavior),
                 (L.T("Səs və effektlər", "Sound & effects"), pSound),
@@ -870,7 +954,54 @@ namespace SamirBeam
             fr.Location = new Point(footer.Width - T.D(28) - fr.PreferredSize.Width, (footerH - fr.PreferredSize.Height) / 2);
 
             Body.Controls.Add(root);
-            Select(0);
+            Select(Math.Max(0, Math.Min(tabs.Count - 1, openPage)));
+
+            // restore any edits carried across a live theme/language reopen
+            if (pending != null)
+            {
+                try
+                {
+                    name.Text = pending.Name; port.Text = pending.Port; inbox.Text = pending.Inbox;
+                    foreach (var m in modes) m.Rb.Checked = (m.Key == pending.Mode);
+                    autostart.Checked = pending.Autostart; tray.Checked = pending.Tray; admin.Checked = pending.Admin;
+                    fxSounds.Checked = pending.FxSounds; fxAnim.Checked = pending.FxAnim; autoUpdate.Checked = pending.AutoUpdate;
+                    vol.Value = Math.Max(0, Math.Min(100, pending.Vol));
+                }
+                catch { }
+                pending = null;
+            }
+        }
+
+        void CapturePending()
+        {
+            pending = new Pending
+            {
+                Name = name.Text, Port = port.Text, Inbox = inbox.Text,
+                Mode = modes.FirstOrDefault(m => m.Rb.Checked).Key,
+                Autostart = autostart.Checked, Tray = tray.Checked, Admin = admin.Checked,
+                FxSounds = fxSounds.Checked, FxAnim = fxAnim.Checked, AutoUpdate = autoUpdate.Checked,
+                Vol = vol.Value,
+            };
+        }
+
+        // theme: index 1 in the nav list (Görünüş); language control lives on page 0 (Ümumi)
+        void ChangeTheme(int mode, int acc)
+        {
+            if (mode == T.ThemeMode && acc == T.AccentIndex) return;
+            CapturePending();
+            app.ApplyThemeLive(mode, acc);
+            ReopenPage = 1;
+            Close();
+        }
+
+        void ChangeLang(string n)
+        {
+            n = n == "az" ? "az" : "en";
+            if (n == L.Lang) return;
+            CapturePending();
+            app.SetLang(n);
+            ReopenPage = 0;
+            Close();
         }
 
         void Select(int idx)
@@ -885,6 +1016,15 @@ namespace SamirBeam
                 tabs[i].Page.Visible = on;
             }
             contentTitle.Text = tabs[idx].Title;
+        }
+
+        string AdminDescText()
+        {
+            int svc = !adminWas ? -1 : InputHelperLink.ConnectedNow ? 1 : 0;      // non-blocking; -1 = mode off
+            return L.T("   Windows açılanda da admin kimi başlayır. UAC bir dəfə soruşur.\n   UAC \"Bəli/Xeyr\" pəncərəsi uzaqdan görünür və basılır." +
+                       (svc == 1 ? "\n   ✓ UAC klik xidməti işləyir." : svc == 0 ? "\n   … UAC klik xidməti hələ qoşulmayıb." : ""),
+                       "   Also starts as admin with Windows. UAC asks once.\n   The UAC \"Yes/No\" prompt is visible and clickable remotely." +
+                       (svc == 1 ? "\n   ✓ UAC click service is running." : svc == 0 ? "\n   … UAC click service not connected yet." : ""));
         }
 
         static Label Sub(string text, int top)
