@@ -1,3 +1,7 @@
+AYARLAR YENİ GÖRÜNÜŞ (10.3): Ayarlar pəncərəsi yan menyulu (tablı) oldu — Ümumi · Uzaqdan giriş ·
+  Davranış · Səs və effektlər · Fayllar · Yeniləmə. "Ümumi buraxılış (Ctrl+C/Ctrl+V)" ayarı çıxarıldı
+  (funksiya həmişə işləkdir, ayar lazım deyil).
+
 SAMIRBEAM — WINDOWS (C#-da yenidən yazılmış versiya)
 ====================================================
 

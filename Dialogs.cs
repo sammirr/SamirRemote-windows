@@ -661,43 +661,77 @@ namespace SamirBeam
         readonly MainForm app;
         readonly TextBox name, port, inbox;
         readonly List<(string Key, RadioButton Rb)> modes = new List<(string, RadioButton)>();
-        readonly Label pwState, trustState;
-        readonly CheckBox autostart, tray, clip, admin, fxSounds, fxAnim, autoUpdate;
+        readonly Label pwState, trustState, contentTitle;
+        readonly CheckBox autostart, tray, admin, fxSounds, fxAnim, autoUpdate;
         readonly TrackBar vol;
         readonly Label volLbl;
         readonly bool adminWas;
+        readonly List<(Panel Item, Panel Bar, Label Lbl, Panel Page, string Title)> tabs = new List<(Panel, Panel, Label, Panel, string)>();
+
+        FlowLayoutPanel NewPage()
+        {
+            var p = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Visible = false,
+                BackColor = T.Panel, Padding = new Padding(T.D(28), T.D(2), T.D(24), T.D(10)),
+            };
+            return p;
+        }
 
         public SettingsDialog(MainForm app) : base($"{AppInfo.Name} — " + L.T("Ayarlar", "Settings"))
         {
             this.app = app;
             var s = app.Settings;
-            Body.Controls.Add(T.Label(L.T("Ayarlar", "Settings"), 14, true));
 
-            Body.Controls.Add(Sub(L.T("Bu kompüterin adı (qarşı tərəfdə görünür):", "This computer's name (shown on the other side):"), 12));
+            int navW = T.D(210), rootW = T.D(900), rootH = T.D(590), footerH = T.D(64), pageTop = T.D(76);
+            var root = new Panel { Size = new Size(rootW, rootH), BackColor = T.Panel, Margin = new Padding(0) };
+
+            // ---- left navigation ----
+            var nav = new Panel { Bounds = new Rectangle(0, 0, navW, rootH), BackColor = T.Bg };
+            root.Controls.Add(nav);
+            var navTitle = T.Label(L.T("⚙  Ayarlar", "⚙  Settings"), 15, true);
+            navTitle.Location = new Point(T.D(20), T.D(22));
+            nav.Controls.Add(navTitle);
+            var verLbl = T.Label(AppInfo.Name + " · v" + AppInfo.Version, 8.5f, false, T.Muted);
+            verLbl.Location = new Point(T.D(20), rootH - T.D(30));
+            nav.Controls.Add(verLbl);
+
+            // ---- right content ----
+            var content = new Panel { Bounds = new Rectangle(navW, 0, rootW - navW, rootH), BackColor = T.Panel };
+            root.Controls.Add(content);
+            contentTitle = T.Label("", 17, true);
+            contentTitle.Location = new Point(T.D(28), T.D(24));
+            content.Controls.Add(contentTitle);
+            var pagesHost = new Panel { Bounds = new Rectangle(0, pageTop, content.Width, rootH - pageTop - footerH), BackColor = T.Panel };
+            content.Controls.Add(pagesHost);
+
+            // ===== page: Ümumi =====
+            var pGeneral = NewPage();
+            pGeneral.Controls.Add(Sub(L.T("Bu kompüterin adı (qarşı tərəfdə görünür):", "This computer's name (shown on the other side):"), 2));
             name = T.Entry(34);
             name.Text = s.Str("name", "");
-            Body.Controls.Add(name);
+            pGeneral.Controls.Add(name);
+            pGeneral.Controls.Add(Sub(L.T("Boş qoysan, IP ünvanı görünəcək.", "If left empty, the IP address is shown."), 8));
 
-            Body.Controls.Add(Sub(L.T("Uzaqdan giriş qaydası:", "Remote access mode:"), 12));
+            // ===== page: Uzaqdan giriş =====
+            var pAccess = NewPage();
+            pAccess.Controls.Add(Sub(L.T("Uzaqdan giriş qaydası:", "Remote access mode:"), 2));
             foreach (var key in Fmt.Modes)
             {
                 var rb = T.Radio(Fmt.ModeText(key), s.Mode == key);
                 modes.Add((key, rb));
-                Body.Controls.Add(rb);
+                pAccess.Controls.Add(rb);
             }
-
             var pwRow = T.Row(T.Panel);
-            pwRow.Margin = new Padding(0, T.D(8), 0, 0);
+            pwRow.Margin = new Padding(0, T.D(12), 0, 0);
             pwState = T.Label("", 9);
             pwState.Margin = new Padding(0, T.D(4), T.D(16), 0);
             pwRow.Controls.Add(pwState);
             pwRow.Controls.Add(T.Button(L.T("Şifrəni dəyiş", "Change password"), ChangePw, "dark", 9, true, 10, 3));
-            Body.Controls.Add(pwRow);
+            pAccess.Controls.Add(pwRow);
             RefreshPw();
-
-            // trusted devices: one compact row — the options and the list are in their own window
             var trRow = T.Row(T.Panel);
-            trRow.Margin = new Padding(0, T.D(8), 0, 0);
+            trRow.Margin = new Padding(0, T.D(10), 0, 0);
             trustState = T.Label("", 9);
             trustState.Margin = new Padding(0, T.D(4), T.D(16), 0);
             trRow.Controls.Add(trustState);
@@ -706,58 +740,51 @@ namespace SamirBeam
                 TrustedDialog.Run(this, app.Settings);
                 RefreshTrust();
             }, "dark", 9, true, 10, 3));
-            Body.Controls.Add(trRow);
+            pAccess.Controls.Add(trRow);
             RefreshTrust();
-
-            Body.Controls.Add(Sub("Port:", 12));
+            pAccess.Controls.Add(Sub("Port:", 12));
             port = T.Entry(8);
             port.Text = s.Port.ToString();
-            Body.Controls.Add(port);
+            pAccess.Controls.Add(port);
 
-            Body.Controls.Add(Sub(L.T("Gələn fayllar qovluğu:", "Incoming files folder:"), 12));
-            var inRow = T.Row(T.Panel);
-            inbox = T.Entry(34, false, 9);
-            inbox.Text = s.Inbox;
-            inRow.Controls.Add(inbox);
-            var pick = T.Button(L.T("Seç…", "Choose…"), PickInbox, "dark", 9, false, 8, 3);
-            pick.Margin = new Padding(T.D(6), 0, 0, 0);
-            inRow.Controls.Add(pick);
-            Body.Controls.Add(inRow);
-
-            var box = T.Stack(T.Panel, new Padding(0));
-            box.Margin = new Padding(0, T.D(12), 0, 0);
+            // ===== page: Davranış =====
+            var pBehavior = NewPage();
             autostart = T.Check(L.T("Windows açılanda avtomatik başla (gizli, saatın yanında)", "Start automatically with Windows (hidden, next to the clock)"),
                                 Autostart.Get());
             tray = T.Check(L.T("Pəncərəni bağlayanda saatın yanına gizlət", "Hide next to the clock when the window is closed"), s.TrayOnClose);
-            clip = T.Check(L.T("Ümumi buraxılış (Ctrl+C / Ctrl+V) kompüterlər arasında", "Shared clipboard (Ctrl+C / Ctrl+V) between computers"), s.Clipboard);
             adminWas = app.AdminModeEnabled();
             int svcState = !adminWas ? -1 : InputHelperLink.Probe() ? 1 : 0;      // -1 = mode off
             admin = T.Check(L.T("Administrator rejimi (Task Manager və admin pəncərələri uzaqdan idarə olunsun)",
                                 "Administrator mode (control Task Manager and admin windows remotely)"), adminWas);
-            admin.Margin = new Padding(0, T.D(6), 0, 0);
-            box.Controls.Add(autostart);
-            box.Controls.Add(tray);
-            box.Controls.Add(clip);
-            box.Controls.Add(admin);
-            box.Controls.Add(T.Label(L.T("   Windows açılanda da admin kimi başlayır. UAC bir dəfə soruşur.\n   UAC \"Bəli/Xeyr\" pəncərəsi uzaqdan görünür və basılır." +
+            autostart.Margin = new Padding(0, T.D(2), 0, T.D(4));
+            tray.Margin = new Padding(0, T.D(2), 0, T.D(4));
+            admin.Margin = new Padding(0, T.D(8), 0, 0);
+            pBehavior.Controls.Add(autostart);
+            pBehavior.Controls.Add(tray);
+            pBehavior.Controls.Add(admin);
+            pBehavior.Controls.Add(T.Label(L.T("   Windows açılanda da admin kimi başlayır. UAC bir dəfə soruşur.\n   UAC \"Bəli/Xeyr\" pəncərəsi uzaqdan görünür və basılır." +
                                          (svcState == 1 ? "\n   ✓ UAC klik xidməti işləyir." : svcState == 0 ? "\n   … UAC klik xidməti hələ qoşulmayıb." : ""),
                                          "   Also starts as admin with Windows. UAC asks once.\n   The UAC \"Yes/No\" prompt is visible and clickable remotely." +
                                          (svcState == 1 ? "\n   ✓ UAC click service is running." : svcState == 0 ? "\n   … UAC click service not connected yet." : "")),
                                      8, false, T.Muted));
+
+            // ===== page: Səs və effektlər =====
+            var pSound = NewPage();
             fxSounds = T.Check(L.T("Səslər — \"Kosmik qapı\" (açılış, qoşuldu, qopdu, kimsə bu kompüterə qoşuldu)",
                                    "Sounds — \"Space door\" (start, connected, lost, someone connected to this computer)"), s.Bool("fx_sounds", true));
-            fxSounds.Margin = new Padding(0, T.D(6), 0, 0);
+            fxSounds.Margin = new Padding(0, T.D(2), 0, T.D(6));
             fxAnim = T.Check(L.T("Animasiyalar (şüa)", "Animations (beam)"), s.Bool("fx_anim", true));
-            box.Controls.Add(fxSounds);
-            box.Controls.Add(fxAnim);
+            pSound.Controls.Add(fxSounds);
+            pSound.Controls.Add(fxAnim);
             var vrow = T.Row(T.Panel);
-            var vl = T.Label(L.T("   Səs səviyyəsi", "   Volume"), 9, false, T.Muted);
+            vrow.Margin = new Padding(0, T.D(12), 0, 0);
+            var vl = T.Label(L.T("Səs səviyyəsi", "Volume"), 9, false, T.Muted);
             vl.Margin = new Padding(0, T.D(8), T.D(8), 0);
             vrow.Controls.Add(vl);
             vol = new TrackBar
             {
                 Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 5, LargeChange = 10,
-                Value = Math.Max(0, Math.Min(100, s.Int("fx_volume", 70))), Width = T.D(180), BackColor = T.Panel,
+                Value = Math.Max(0, Math.Min(100, s.Int("fx_volume", 70))), Width = T.D(260), BackColor = T.Panel,
                 TickStyle = TickStyle.None,
             };
             vrow.Controls.Add(vol);
@@ -767,24 +794,97 @@ namespace SamirBeam
             vol.ValueChanged += (o, e) => volLbl.Text = vol.Value.ToString();
             vol.MouseUp += (o, e) => TestSound();
             vol.KeyUp += (o, e) => TestSound();
-            box.Controls.Add(vrow);
-            Body.Controls.Add(box);
+            pSound.Controls.Add(vrow);
 
-            // updates (GitHub)
-            Body.Controls.Add(Sub(L.T("Yeniləmə:", "Updates:"), 12));
+            // ===== page: Fayllar =====
+            var pFiles = NewPage();
+            pFiles.Controls.Add(Sub(L.T("Gələn fayllar qovluğu:", "Incoming files folder:"), 2));
+            var inRow = T.Row(T.Panel);
+            inbox = T.Entry(40, false, 9);
+            inbox.Text = s.Inbox;
+            inRow.Controls.Add(inbox);
+            var pick = T.Button(L.T("Seç…", "Choose…"), PickInbox, "dark", 9, false, 8, 3);
+            pick.Margin = new Padding(T.D(6), 0, 0, 0);
+            inRow.Controls.Add(pick);
+            pFiles.Controls.Add(inRow);
+            pFiles.Controls.Add(Sub(L.T("Qarşı tərəfdən göndərilən fayllar bura yığılır.", "Files sent from the other side are collected here."), 8));
+
+            // ===== page: Yeniləmə =====
+            var pUpdate = NewPage();
             var urow = T.Row(T.Panel);
-            var vlbl = T.Label(L.T("Versiya: ", "Version: ") + AppInfo.Version, 10, true);
-            vlbl.Margin = new Padding(0, T.D(4), T.D(12), 0);
+            var vlbl = T.Label(L.T("Versiya: ", "Version: ") + AppInfo.Version, 11, true);
+            vlbl.Margin = new Padding(0, T.D(4), T.D(14), 0);
             urow.Controls.Add(vlbl);
             urow.Controls.Add(T.Button(L.T("Yeniləmələri yoxla", "Check for updates"), () => app.CheckUpdates(true), "dark", 9, true, 10, 3));
-            Body.Controls.Add(urow);
+            pUpdate.Controls.Add(urow);
             autoUpdate = T.Check(L.T("Yeni versiya çıxan kimi avtomatik yenilə (heç kim qoşulu olmayanda)",
                                      "Update automatically as soon as a new version is out (when no one is connected)"), s.Bool("auto_update", true));
-            Body.Controls.Add(autoUpdate);
+            autoUpdate.Margin = new Padding(0, T.D(12), 0, 0);
+            pUpdate.Controls.Add(autoUpdate);
 
-            var row = ButtonRow(T.Button(L.T("Yadda saxla", "Save"), Save), T.Button(L.T("Ləğv et", "Cancel"), Close, "dark"));
-            Body.Controls.Add(row);
-            StretchRow(row);
+            // register pages + nav items
+            var defs = new (string Title, Panel Page)[]
+            {
+                (L.T("Ümumi", "General"), pGeneral),
+                (L.T("Uzaqdan giriş", "Remote access"), pAccess),
+                (L.T("Davranış", "Behavior"), pBehavior),
+                (L.T("Səs və effektlər", "Sound & effects"), pSound),
+                (L.T("Fayllar", "Files"), pFiles),
+                (L.T("Yeniləmə", "Updates"), pUpdate),
+            };
+            int navY = T.D(70);
+            for (int i = 0; i < defs.Length; i++)
+            {
+                var page = defs[i].Page;
+                page.Dock = DockStyle.Fill;
+                pagesHost.Controls.Add(page);
+                var it = new Panel { Bounds = new Rectangle(T.D(10), navY, navW - T.D(20), T.D(44)), BackColor = T.Bg, Cursor = Cursors.Hand };
+                var bar = new Panel { Bounds = new Rectangle(0, T.D(9), T.D(4), T.D(26)), BackColor = T.Accent, Visible = false };
+                it.Controls.Add(bar);
+                var lb = T.Label(defs[i].Title, 10.5f, false, T.Muted, Color.Transparent);
+                lb.Location = new Point(T.D(18), T.D(13));
+                it.Controls.Add(lb);
+                int idx = i;
+                EventHandler go = (o, e) => Select(idx);
+                it.Click += go; lb.Click += go; bar.Click += go;
+                nav.Controls.Add(it);
+                tabs.Add((it, bar, lb, page, defs[i].Title));
+                navY += T.D(50);
+            }
+
+            // ---- footer ----
+            var footer = new Panel { Bounds = new Rectangle(0, rootH - footerH, content.Width, footerH), BackColor = T.Panel };
+            content.Controls.Add(footer);
+            var fr = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.RightToLeft, WrapContents = false, AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = T.Panel,
+            };
+            var save = T.Button(L.T("Yadda saxla", "Save"), Save);
+            save.Margin = new Padding(T.D(8), 0, 0, 0);
+            var cancel = T.Button(L.T("Ləğv et", "Cancel"), Close, "dark");
+            cancel.Margin = new Padding(T.D(8), 0, 0, 0);
+            fr.Controls.Add(save);
+            fr.Controls.Add(cancel);
+            footer.Controls.Add(fr);
+            fr.Location = new Point(footer.Width - T.D(28) - fr.PreferredSize.Width, (footerH - fr.PreferredSize.Height) / 2);
+
+            Body.Controls.Add(root);
+            Select(0);
+        }
+
+        void Select(int idx)
+        {
+            for (int i = 0; i < tabs.Count; i++)
+            {
+                bool on = i == idx;
+                tabs[i].Item.BackColor = on ? T.CardHover : T.Bg;
+                tabs[i].Bar.Visible = on;
+                tabs[i].Lbl.ForeColor = on ? T.Text : T.Muted;
+                tabs[i].Lbl.Font = T.F(10.5f, on);
+                tabs[i].Page.Visible = on;
+            }
+            contentTitle.Text = tabs[idx].Title;
         }
 
         static Label Sub(string text, int top)
@@ -865,7 +965,8 @@ namespace SamirBeam
             }
             catch { }
             if (ib.Length > 0 && string.Equals(ib.TrimEnd('\\'), Settings.DefaultInbox.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) ib = "";
-            app.ApplySettings(name.Text.Trim(), mode, p, ib, tray.Checked, clip.Checked, autostart.Checked);
+            // clipboard sharing stays on inside the app (no longer a setting)
+            app.ApplySettings(name.Text.Trim(), mode, p, ib, tray.Checked, true, autostart.Checked);
             app.Settings.Set("fx_sounds", fxSounds.Checked);
             app.Settings.Set("fx_anim", fxAnim.Checked);
             app.Settings.Set("fx_volume", vol.Value);
@@ -875,6 +976,7 @@ namespace SamirBeam
             if (wantAdmin != adminWas) app.SetAdminMode(wantAdmin);
         }
     }
+
 
     // ---------------------------------------------------------------- Android phone (adb + scrcpy)
     sealed class PhoneDialog : DarkDialog
